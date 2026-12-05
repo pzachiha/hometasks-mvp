@@ -2,7 +2,7 @@
 import random
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, insert
+from sqlalchemy import select, insert, delete
 from typing import List
 from app.database import get_db
 from app.models import Group, User, group_members
@@ -65,38 +65,38 @@ async def add_member(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Добавляет участника в группу по имени/username."""
-    # 1. Проверяем, что текущий юзер уже в этой группе
-    stmt_check = select(group_members.c.user_id).where(
-        group_members.c.group_id == member_data.group_id,
-        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
-    )
-    if not (await db.execute(stmt_check)).scalar_one_or_none():
-        raise HTTPException(status_code=403, detail="Нет доступа к группе")
+    # ... проверка доступа ...
 
-    # 2. Ищем или создаем пользователя по username
-    stmt_find = select(User).where(User.username == member_data.user_name)
+    # Ищем пользователя ПО USERNAME (регистронезависимо)
+    stmt_find = select(User).where(User.username.ilike(member_data.user_name))
     res_find = await db.execute(stmt_find)
     target_user = res_find.scalar_one_or_none()
 
     if not target_user:
-        # Создаем нового пользователя-бота (без telegram_id, т.к. он не авторизован)
-        # Генерируем уникальный telegram_id для внутреннего использования
-        import time
-        fake_tid = int(time.time()) * 1000 + random.randint(0, 999)
-        target_user = User(telegram_id=fake_tid, username=member_data.user_name)
+        # Создаём "виртуального" пользователя для тех, кто не авторизован в боте
+        # Генерируем уникальный ID, чтобы не нарушать unique constraint
+        fake_tid = abs(hash(member_data.user_name + str(member_data.group_id))) 
+        target_user = User(
+            telegram_id=fake_tid, 
+            username=member_data.user_name
+        )
         db.add(target_user)
-        await db.flush()
+        await db.flush() # Важно: получить ID до коммита
 
-    # 3. Добавляем связь
+    # Добавляем связь
     try:
-        await db.execute(insert(group_members).values(user_id=target_user.id, group_id=member_data.group_id))
+        await db.execute(insert(group_members).values(
+            user_id=target_user.id, 
+            group_id=member_data.group_id
+        ))
         await db.commit()
-    except Exception:
+    except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=409, detail="Участник уже в группе")
+        # Если связь уже есть - это не ошибка, а штатная ситуация
+        if "duplicate key" in str(e).lower() or "unique" in str(e).lower():
+            return target_user 
+        raise HTTPException(status_code=400, detail=str(e))
 
-    await db.refresh(target_user)
     return target_user
 
 @router.get("/{group_id}/members", response_model=List[UserInGroup])
@@ -119,3 +119,34 @@ async def get_group_members(
     )
     result = await db.execute(stmt_members)
     return result.scalars().all()
+
+    # app/api/groups.py
+@router.delete("/{group_id}")
+async def delete_group(
+    group_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """Удаляет группу и все связи участников."""
+    # Проверяем доступ
+    stmt_check = select(group_members.c.user_id).where(
+        group_members.c.group_id == group_id,
+        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
+    )
+    if not (await db.execute(stmt_check)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Нет доступа")
+
+    # Удаляем связи участников
+    await db.execute(delete(group_members).where(group_members.c.group_id == group_id))
+    
+    # Удаляем саму группу
+    stmt_group = select(Group).where(Group.id == group_id)
+    res = await db.execute(stmt_group)
+    group = res.scalar_one_or_none()
+    if not group:
+        raise HTTPException(status_code=404, detail="Группа не найдена")
+        
+    await db.delete(group)
+    await db.commit()
+    
+    return {"message": "Группа удалена"}

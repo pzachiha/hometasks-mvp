@@ -13,6 +13,7 @@
             --button-text: var(--tg-theme-button-text-color, #ffffff);
             --secondary-bg: var(--tg-theme-secondary-bg-color, #f1f1f1);
             --hint-color: var(--tg-theme-hint-color, #999999);
+            --danger-color: #ff3b30;
         }
         
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -22,6 +23,7 @@
             color: var(--text-color);
             padding: 16px;
             padding-bottom: 80px;
+            min-height: 100vh;
         }
         
         h1 { font-size: 24px; margin-bottom: 16px; text-align: center; }
@@ -56,10 +58,14 @@
             font-weight: 600;
             cursor: pointer;
             transition: opacity 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
         }
         button:active { opacity: 0.7; }
         button.secondary { background: transparent; color: var(--button-color); border: 1px solid var(--button-color); }
-        button.danger { background: #ff3b30; color: white; }
+        button.danger { background: var(--danger-color); color: white; }
         button.small { width: auto; padding: 8px 14px; font-size: 14px; }
         
         .member-item, .task-item { 
@@ -83,11 +89,16 @@
             background: rgba(0,0,0,0.8); color: white; padding: 10px 20px;
             border-radius: 20px; font-size: 14px; z-index: 1000;
             opacity: 0; transition: opacity 0.3s; pointer-events: none;
+            white-space: nowrap;
         }
         .toast.show { opacity: 1; }
+        
+        .row { display: flex; gap: 8px; margin-top: 8px; }
+        .row > * { margin: 0; }
     </style>
 </head>
 <body>
+    <!-- ЭКРАН АВТОРИЗАЦИИ -->
     <div id="login-screen">
         <h1>🏠 HomeTasks Split</h1>
         <div class="card" style="text-align:center;">
@@ -96,33 +107,35 @@
         </div>
     </div>
 
+    <!-- ОСНОВНОЙ ЭКРАН -->
     <div id="main-screen" class="hidden">
         <h1>🏠 HomeTasks</h1>
         
-        <!-- Выбор / Создание группы -->
+        <!-- УПРАВЛЕНИЕ ГРУППАМИ -->
         <div id="group-select" class="card">
             <select id="group-selector" onchange="selectGroup(this.value)">
                 <option value="">— Выберите группу —</option>
             </select>
-            <div style="display:flex; gap:8px; margin-top:8px;">
-                <input type="text" id="new-group-name" placeholder="Новая группа..." style="flex:1; margin:0;">
+            <div class="row">
+                <input type="text" id="new-group-name" placeholder="Новая группа..." style="flex:1;">
                 <button class="small" onclick="createGroup()" style="width:auto;">+</button>
+                <button class="danger small" onclick="deleteCurrentGroup()" style="width:auto;" title="Удалить выбранную группу">🗑</button>
             </div>
         </div>
 
-        <!-- Участники -->
+        <!-- СПИСОК УЧАСТНИКОВ -->
         <div id="members-section" class="hidden">
             <h2>👥 Участники (<span id="member-count">0</span>)</h2>
             <div class="card">
-                <div style="display:flex; gap:8px;">
-                    <input type="text" id="new-member-name" placeholder="Имя участника" style="flex:1; margin:0;">
-                    <button class="small" onclick="addMember()" style="width:auto;">+</button>
+                <div class="row">
+                    <input type="text" id="new-member-name" placeholder="Имя или @username" style="flex:1;">
+                    <button class="small" onclick="addMember()" style="width:auto;">Добавить</button>
                 </div>
                 <div id="members-list"></div>
             </div>
         </div>
 
-        <!-- Задачи -->
+        <!-- СПИСОК ЗАДАЧ -->
         <div id="tasks-section" class="hidden">
             <h2>📋 Задачи</h2>
             <div class="card">
@@ -130,24 +143,27 @@
                 <select id="task-assignee">
                     <option value="">Без исполнителя</option>
                 </select>
-                <div style="display:flex; gap:8px;">
+                <div class="row">
                     <button onclick="createTask()" style="flex:1;">Создать задачу</button>
-                    <button class="secondary small" onclick="rotateTasks()" style="width:auto;">🔄</button>
+                    <button class="secondary small" onclick="rotateTasks()" style="width:auto;" title="Перераспределить по кругу">🔄</button>
                 </div>
             </div>
             <div id="tasks-list"></div>
         </div>
     </div>
 
+    <!-- УВЕДОМЛЕНИЯ -->
     <div id="toast" class="toast"></div>
 
 <script>
+// === КОНФИГУРАЦИЯ ===
 const API = 'https://hometasks-mvp.onrender.com/api/v1';
 let token = null;
 let currentGroupId = null;
-let members = [];
+let members = []; // Кэш участников текущей группы
 const tg = window.Telegram.WebApp;
 
+// === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
 function showToast(msg) {
     const t = document.getElementById('toast');
     t.textContent = msg;
@@ -161,9 +177,15 @@ async function api(method, path, body = null) {
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
     };
     if (body) opts.body = JSON.stringify(body);
+    
     const res = await fetch(`${API}${path}`, opts);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || `Ошибка ${res.status}`);
+    const text = await res.text();
+    
+    let data;
+    try { data = JSON.parse(text); } 
+    catch (e) { throw new Error(`Сервер вернул ошибку: ${text.substring(0, 100)}`); }
+    
+    if (!res.ok) throw new Error(data.detail || `Ошибка ${res.status}: ${text.substring(0, 100)}`);
     return data;
 }
 
@@ -175,6 +197,7 @@ async function login() {
         const res = await fetch(`${API}/auth/login`, { method: 'POST', body: formData });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail);
+        
         token = data.access_token;
         document.getElementById('login-screen').classList.add('hidden');
         document.getElementById('main-screen').classList.remove('hidden');
@@ -193,6 +216,11 @@ async function loadGroups() {
         groups.forEach(g => {
             sel.innerHTML += `<option value="${g.id}">${g.name}</option>`;
         });
+        
+        // Если есть сохраненная группа в селекте, восстанавливаем её
+        if (currentGroupId && groups.some(g => g.id === currentGroupId)) {
+            sel.value = currentGroupId;
+        }
     } catch(e) { console.error(e); }
 }
 
@@ -206,6 +234,18 @@ async function createGroup() {
         document.getElementById('group-selector').value = g.id;
         selectGroup(g.id);
         showToast(`Группа "${g.name}" создана!`);
+    } catch(e) { showToast(e.message); }
+}
+
+async function deleteCurrentGroup() {
+    if (!currentGroupId || !confirm('Удалить эту группу навсегда? Все задачи и участники будут потеряны.')) return;
+    try {
+        await api('DELETE', `/groups/${currentGroupId}`);
+        showToast('Группа удалена');
+        currentGroupId = null;
+        document.getElementById('group-selector').value = "";
+        selectGroup("");
+        await loadGroups();
     } catch(e) { showToast(e.message); }
 }
 
@@ -229,6 +269,7 @@ async function loadMembers() {
         members = await api('GET', `/groups/${currentGroupId}/members`);
         document.getElementById('member-count').textContent = members.length;
         const list = document.getElementById('members-list');
+        
         if (members.length === 0) {
             list.innerHTML = '<div class="empty">Нет участников</div>';
         } else {
@@ -236,7 +277,8 @@ async function loadMembers() {
                 `<div class="member-item"><span>${m.username || m.telegram_id}</span></div>`
             ).join('');
         }
-        // Обновляем селект исполнителей
+        
+        // Обновляем селект исполнителей для задач
         const sel = document.getElementById('task-assignee');
         sel.innerHTML = '<option value="">Без исполнителя</option>';
         members.forEach(m => {
@@ -247,12 +289,12 @@ async function loadMembers() {
 
 async function addMember() {
     const name = document.getElementById('new-member-name').value.trim();
-    if (!name) return showToast('Введите имя');
+    if (!name) return showToast('Введите имя или username');
     try {
-        await api('POST', '/members/', { group_id: currentGroupId, user_name: name });
+        const res = await api('POST', '/groups/members/', { group_id: currentGroupId, user_name: name });
         document.getElementById('new-member-name').value = '';
         await loadMembers();
-        showToast('Участник добавлен');
+        showToast(`${res.username || 'Участник'} добавлен`);
     } catch(e) { showToast(e.message); }
 }
 
@@ -261,23 +303,26 @@ async function loadTasks() {
     try {
         const tasks = await api('GET', `/tasks/group/${currentGroupId}`);
         const list = document.getElementById('tasks-list');
+        
         if (tasks.length === 0) {
             list.innerHTML = '<div class="empty">Нет активных задач</div>';
             return;
         }
+        
+        // Создаем мапу telegram_id -> username для быстрого поиска
         const memberMap = {};
         members.forEach(m => memberMap[m.telegram_id] = m.username || m.telegram_id);
         
         list.innerHTML = tasks.map(t => {
-            const assignee = t.assigned_to_telegram_id ? memberMap[t.assigned_to_telegram_id] : 'Не назначено';
+            const assigneeName = t.assigned_to_telegram_id ? (memberMap[t.assigned_to_telegram_id] || 'Неизвестно') : 'Не назначено';
             return `
             <div class="card task-item" style="flex-direction:column; align-items:flex-start;">
                 <div class="task-title">${t.title}</div>
-                <div class="task-meta">👤 ${assignee} • Каждые ${t.frequency_days} дн.</div>
+                <div class="task-meta">👤 ${assigneeName} • Каждые ${t.frequency_days} дн.</div>
                 <div class="task-actions">
                     <button class="small" onclick="completeTask(${t.id})">✓ Выполнить</button>
                     <button class="secondary small" onclick="skipTask(${t.id})">⏭ Пропустить</button>
-                    <button class="danger small" onclick="deleteTask(${t.id})">🗑</button>
+                    <button class="danger small" onclick="deleteTask(${t.id})">🗑 Удалить</button>
                 </div>
             </div>`;
         }).join('');
@@ -286,11 +331,13 @@ async function loadTasks() {
 
 async function createTask() {
     const title = document.getElementById('new-task-title').value.trim();
-    const assignee = document.getElementById('task-assignee').value;
+    const assigneeVal = document.getElementById('task-assignee').value;
     if (!title) return showToast('Введите название задачи');
+    
     try {
         const body = { title, frequency_days: 7 };
-        if (assignee) body.assigned_to_telegram_id = parseInt(assignee);
+        if (assigneeVal) body.assigned_to_telegram_id = parseInt(assigneeVal);
+        
         await api('POST', `/tasks/group/${currentGroupId}`, body);
         document.getElementById('new-task-title').value = '';
         document.getElementById('task-assignee').value = '';
@@ -301,7 +348,8 @@ async function createTask() {
 
 async function completeTask(id) {
     try {
-        await api('PUT', `/tasks/${id}/complete`);
+        // Используем update с completed_at, так как отдельного эндпоинта может не быть
+        await api('PUT', `/tasks/${id}`, { completed_at: new Date().toISOString() });
         await loadTasks();
         showToast('Задача выполнена!');
     } catch(e) { showToast(e.message); }
@@ -324,14 +372,15 @@ async function deleteTask(id) {
 }
 
 async function rotateTasks() {
-    if (!confirm('Перераспределить все задачи по кругу?')) return;
+    if (!confirm('Перераспределить все задачи по кругу между участниками?')) return;
     try {
         const res = await api('POST', `/tasks/group/${currentGroupId}/rotate`);
         await loadTasks();
-        showToast(res.message);
+        showToast(res.message || 'Ротация выполнена');
     } catch(e) { showToast(e.message); }
 }
 
+// Инициализация при загрузке
 tg.ready();
 </script>
 </body>

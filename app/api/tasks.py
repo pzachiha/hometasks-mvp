@@ -9,6 +9,7 @@ from app.auth import get_current_user
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
+# app/api/tasks.py
 @router.post("/group/{group_id}", response_model=TaskResponse)
 async def create_task(
     group_id: int,
@@ -16,19 +17,20 @@ async def create_task(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    # Проверка доступа (через group_members!)
+    # 1. Проверяем доступ через новую таблицу group_members
     stmt_check = select(group_members.c.user_id).where(
         group_members.c.group_id == group_id,
         group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
     )
     if not (await db.execute(stmt_check)).scalar_one_or_none():
-        raise HTTPException(status_code=403, detail="Нет доступа")
+        raise HTTPException(status_code=403, detail="Нет доступа к этой группе")
 
+    # 2. Создаём задачу. assigned_to_telegram_id может быть None
     new_task = Task(
         title=task_data.title,
         frequency_days=task_data.frequency_days,
         group_id=group_id,
-        assigned_to_telegram_id=task_data.assigned_to_telegram_id # Может быть None
+        assigned_to_telegram_id=task_data.assigned_to_telegram_id 
     )
     db.add(new_task)
     await db.commit()
