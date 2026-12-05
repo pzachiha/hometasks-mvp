@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Boolean, ForeignKey, Text
 from sqlalchemy.sql import func
-from app.database import Base
+from app.base import Base
 
 class Group(Base):
     __tablename__ = "groups"
@@ -26,3 +26,4 @@ class Task(Base):
     group_id = Column(Integer, ForeignKey("groups.id"), nullable=False)
     is_active = Column(Boolean, default=True)
     completed_at = Column(DateTime(timezone=True), nullable=True)
+    assigned_to_telegram_id = Column(BigInteger, ForeignKey("users.telegram_id"), nullable=True)

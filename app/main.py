@@ -3,7 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.api import groups, tasks, stats, auth
 from app.scheduler import start_scheduler, stop_scheduler
-from app.database import engine, Base
+from app.database import engine
+from app.base import Base
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
