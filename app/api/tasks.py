@@ -7,6 +7,7 @@ from app.models import Task, User, group_members
 from app.schemas import TaskCreate, TaskUpdate, TaskResponse
 from app.auth import get_current_user
 from datetime import datetime
+import random
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -165,15 +166,13 @@ async def rotate_tasks(
         return {"message": "Нет активных задач для ротации"}
 
     # 5. Назначаем по кругу
-    for i, task in enumerate(tasks):
-        # Берем telegram_id участника по индексу
+    shuffled_tasks = list(tasks)
+    random.shuffle(shuffled_tasks)
+    
+    for i, task in enumerate(shuffled_tasks):
         assignee_tid = member_tids[i % len(member_tids)]
         task.assigned_to_telegram_id = assignee_tid
-        task.completed_at = None # Сброс выполнения при новой ротации
+        task.completed_at = None
         
     await db.commit()
-    
-    return {
-        "message": f"Задачи перераспределены между {len(member_tids)} участниками",
-        "tasks_count": len(tasks)
-    }
+    return {"message": f"Задачи случайно перераспределены между {len(member_tids)} участниками"}

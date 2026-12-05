@@ -108,7 +108,6 @@
             display: inline-block; padding: 2px 8px; border-radius: 10px; 
             font-size: 12px; font-weight: 600; background: var(--button-color); color: white;
         }
-        .badge.done { background: var(--success-color); }
     </style>
 </head>
 <body>
@@ -161,7 +160,7 @@
                 </select>
                 <div class="row">
                     <button onclick="createTask()" class="flex-1">Создать задачу</button>
-                    <button class="secondary small icon-btn" onclick="rotateTasks()" title="Ротация по кругу">🔄</button>
+                    <button class="secondary small icon-btn" onclick="rotateTasks()" title="Случайная ротация">🎲</button>
                     <button class="small icon-btn" onclick="refreshData()" title="Обновить данные" style="background: var(--secondary-bg); color: var(--text-color); border: 1px solid rgba(128,128,128,0.2);">↻</button>
                 </div>
             </div>
@@ -266,7 +265,6 @@ async function deleteCurrentGroup() {
 }
 
 function selectGroup(id) {
-    // Очищаем предыдущий интервал
     if (refreshInterval) clearInterval(refreshInterval);
     
     if (!id) {
@@ -279,11 +277,10 @@ function selectGroup(id) {
     document.getElementById('members-section').classList.remove('hidden');
     document.getElementById('tasks-section').classList.remove('hidden');
     
-    // Загружаем данные сразу
     loadMembers();
     loadTasks();
     
-    // Запускаем автообновление каждые 30 секунд
+    // Автообновление каждые 30 секунд
     refreshInterval = setInterval(() => {
         if (currentGroupId) {
             loadMembers().catch(console.error);
@@ -310,7 +307,10 @@ async function loadMembers() {
             list.innerHTML = '<div class="empty">Пока никого нет.<br>Добавьте первого участника!</div>';
         } else {
             list.innerHTML = members.map(m => 
-                `<div class="member-item"><span>${m.username || 'Пользователь #' + m.telegram_id}</span></div>`
+                `<div class="member-item">
+                    <span>${m.username || 'Пользователь #' + m.telegram_id}</span>
+                    <button class="danger small" onclick="removeMember(${m.id})">×</button>
+                </div>`
             ).join('');
         }
         
@@ -335,6 +335,15 @@ async function addMember() {
         document.getElementById('new-member-name').value = '';
         await loadMembers();
         showToast(`${res.username || 'Участник'} добавлен ✓`);
+    } catch(e) { showToast(e.message); }
+}
+
+async function removeMember(userId) {
+    if (!confirm('Удалить этого участника из группы?')) return;
+    try {
+        await api('DELETE', `/groups/${currentGroupId}/members/${userId}`);
+        await loadMembers();
+        showToast('Участник удален');
     } catch(e) { showToast(e.message); }
 }
 
@@ -389,7 +398,6 @@ async function createTask() {
 
 async function completeTask(id) {
     try {
-        // Отправляем текущую дату в ISO формате
         const now = new Date().toISOString();
         await api('PUT', `/tasks/${id}`, { completed_at: now });
         await loadTasks();
@@ -415,11 +423,11 @@ async function deleteTask(id) {
 }
 
 async function rotateTasks() {
-    if (!confirm('Перераспределить все задачи по кругу между участниками?')) return;
+    if (!confirm('Случайно перераспределить все задачи между участниками?')) return;
     try {
         const res = await api('POST', `/tasks/group/${currentGroupId}/rotate`);
         await loadTasks();
-        showToast(res.message || 'Ротация выполнена 🔄');
+        showToast(res.message || 'Ротация выполнена 🎲');
     } catch(e) { showToast(e.message); }
 }
 

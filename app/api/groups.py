@@ -65,9 +65,16 @@ async def add_member(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    # ... проверка доступа ...
+    """Добавляет участника в группу по имени/username."""
+    # 1. Проверяем, что текущий юзер уже в этой группе
+    stmt_check = select(group_members.c.user_id).where(
+        group_members.c.group_id == member_data.group_id,
+        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
+    )
+    if not (await db.execute(stmt_check)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Нет доступа к группе")
 
-    # Ищем пользователя ПО USERNAME (регистронезависимо)
+    # 2. Ищем или создаем пользователя по username
     stmt_find = select(User).where(User.username.ilike(member_data.user_name))
     res_find = await db.execute(stmt_find)
     target_user = res_find.scalar_one_or_none()
@@ -83,7 +90,7 @@ async def add_member(
         db.add(target_user)
         await db.flush() # Важно: получить ID до коммита
 
-    # Добавляем связь
+    # 3. Добавляем связь
     try:
         await db.execute(insert(group_members).values(
             user_id=target_user.id, 
@@ -96,7 +103,6 @@ async def add_member(
         if "duplicate key" in str(e).lower() or "unique" in str(e).lower():
             return target_user 
         raise HTTPException(status_code=400, detail=str(e))
-
     return target_user
 
 @router.get("/{group_id}/members", response_model=List[UserInGroup])
@@ -150,3 +156,34 @@ async def delete_group(
     await db.commit()
     
     return {"message": "Группа удалена"}
+
+# app/api/groups.py
+@router.delete("/{group_id}/members/{user_id}")
+async def remove_member(
+    group_id: int,
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """Удаляет участника из группы."""
+    # Проверяем права: только создатель или админ может удалять (для MVP - любой участник)
+    stmt_check = select(group_members.c.user_id).where(
+        group_members.c.group_id == group_id,
+        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
+    )
+    if not (await db.execute(stmt_check)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Нет доступа")
+
+    # Удаляем связь
+    result = await db.execute(
+        delete(group_members).where(
+            group_members.c.group_id == group_id,
+            group_members.c.user_id == user_id
+        )
+    )
+    
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Участник не найден в группе")
+        
+    await db.commit()
+    return {"message": "Участник удален"}
