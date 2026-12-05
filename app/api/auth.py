@@ -29,7 +29,9 @@ async def login(
         raise HTTPException(status_code=400, detail="User data missing in initData")
         
     user_data = json.loads(user_json)
-    telegram_id = user_data.get("id")
+    
+    # 🔥 ИСПРАВЛЕНИЕ: Явно приводим ID к int сразу после парсинга JSON
+    telegram_id = int(user_data.get("id"))
     username = user_data.get("username")
     first_name = user_data.get("first_name")
     
@@ -44,15 +46,15 @@ async def login(
     if not db_user:
         # Если пользователя нет — создаем (без группы пока)
         db_user = User(
-         telegram_id=int(telegram_id),  # <-- Явно приводим к целому числу
-         username=username or first_name or f"user_{telegram_id}"
+            telegram_id=telegram_id,
+            username=username or first_name or f"user_{telegram_id}"
         )
         db.add(db_user)
         await db.commit()
         await db.refresh(db_user)
 
-    # 4. Генерируем JWT токен
-    token = create_access_token(data={"sub": str(int(telegram_id))}) 
+    # 4. Генерируем JWT токен (sub должен быть строкой для JWT)
+    token = create_access_token(data={"sub": str(telegram_id)})
     
     return {
         "access_token": token,

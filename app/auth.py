@@ -39,11 +39,14 @@ async def get_current_user(authorization: str = Header(...)):
         if scheme.lower() != "bearer":
             raise ValueError
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
-        telegram_id: int = payload.get("sub")
+        
+        # 🔥 ИСПРАВЛЕНИЕ: Явно приводим sub к int
+        telegram_id_raw = payload.get("sub")
+        telegram_id = int(telegram_id_raw)
+        
         if telegram_id is None:
             raise ValueError
     except (ValueError, JWTError):
         raise HTTPException(status_code=401, detail="Could not validate credentials")
     
-    # Здесь можно добавить запрос к БД за пользователем
     return {"telegram_id": telegram_id}
