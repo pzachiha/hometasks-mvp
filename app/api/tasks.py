@@ -6,6 +6,7 @@ from app.database import get_db
 from app.models import Task, User, group_members
 from app.schemas import TaskCreate, TaskUpdate, TaskResponse
 from app.auth import get_current_user
+from datetime import datetime
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -52,19 +53,25 @@ async def get_tasks(
 @router.put("/{task_id}", response_model=TaskResponse)
 async def update_task(
     task_id: int,
-    update_data: dict, # Или создай схему TaskUpdate
+    update_data: dict, # Принимаем сырой dict, так как фронт шлет разное
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
     stmt = select(Task).where(Task.id == task_id)
     res = await db.execute(stmt)
     task = res.scalar_one_or_none()
+    
     if not task:
         raise HTTPException(status_code=404, detail="Задача не найдена")
     
-    # Обновляем поля
+    # Безопасное обновление полей
     if "completed_at" in update_data:
-        task.completed_at = update_data["completed_at"]
+        try:
+            # Парсим ISO формат от JS
+            task.completed_at = datetime.fromisoformat(update_data["completed_at"].replace("Z", "+00:00"))
+        except Exception:
+            task.completed_at = datetime.utcnow() # Фоллбек на текущее время
+            
     if "title" in update_data:
         task.title = update_data["title"]
         

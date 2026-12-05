@@ -14,38 +14,42 @@
             --secondary-bg: var(--tg-theme-secondary-bg-color, #f1f1f1);
             --hint-color: var(--tg-theme-hint-color, #999999);
             --danger-color: #ff3b30;
+            --success-color: #34c759;
         }
         
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body { 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background: var(--bg-color); 
             color: var(--text-color);
             padding: 16px;
-            padding-bottom: 80px;
+            padding-bottom: 40px;
             min-height: 100vh;
         }
         
-        h1 { font-size: 24px; margin-bottom: 16px; text-align: center; }
-        h2 { font-size: 18px; margin: 20px 0 10px; border-bottom: 1px solid var(--secondary-bg); padding-bottom: 6px; }
+        h1 { font-size: 22px; font-weight: 700; margin-bottom: 16px; text-align: center; }
+        h2 { font-size: 17px; font-weight: 600; margin: 24px 0 10px; display: flex; align-items: center; gap: 6px; }
         
         .card { 
             background: var(--secondary-bg); 
-            border-radius: 12px; 
+            border-radius: 14px; 
             padding: 14px; 
             margin-bottom: 12px; 
+            transition: transform 0.1s;
         }
         
         input, select { 
             width: 100%; 
-            padding: 12px; 
+            padding: 12px 14px; 
             border-radius: 10px; 
-            border: 1px solid rgba(0,0,0,0.1);
+            border: 1px solid rgba(128,128,128,0.2);
             background: var(--bg-color);
             color: var(--text-color);
             font-size: 16px;
             margin-bottom: 8px;
+            outline: none;
         }
+        input:focus, select:focus { border-color: var(--button-color); }
         
         button { 
             width: 100%; 
@@ -57,53 +61,65 @@
             font-size: 16px; 
             font-weight: 600;
             cursor: pointer;
-            transition: opacity 0.2s;
+            transition: opacity 0.2s, transform 0.1s;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 6px;
         }
-        button:active { opacity: 0.7; }
+        button:active { opacity: 0.8; transform: scale(0.98); }
         button.secondary { background: transparent; color: var(--button-color); border: 1px solid var(--button-color); }
         button.danger { background: var(--danger-color); color: white; }
-        button.small { width: auto; padding: 8px 14px; font-size: 14px; }
+        button.success { background: var(--success-color); color: white; }
+        button.small { width: auto; padding: 8px 12px; font-size: 14px; min-width: 44px; }
+        button.icon-btn { padding: 10px; }
         
-        .member-item, .task-item { 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: center; 
-            padding: 10px 0; 
-            border-bottom: 1px solid rgba(0,0,0,0.05);
+        .member-item { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 10px 0; border-bottom: 1px solid rgba(128,128,128,0.1);
         }
-        .member-item:last-child, .task-item:last-child { border-bottom: none; }
+        .member-item:last-child { border-bottom: none; }
         
-        .task-title { font-weight: 600; font-size: 16px; }
-        .task-meta { font-size: 13px; color: var(--hint-color); margin-top: 4px; }
-        .task-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+        .task-card { 
+            background: var(--secondary-bg); border-radius: 14px; padding: 14px; margin-bottom: 10px;
+        }
+        .task-title { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+        .task-meta { font-size: 13px; color: var(--hint-color); margin-bottom: 10px; }
+        .task-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .task-actions button { flex: 1; min-width: 80px; }
         
-        .empty { text-align: center; color: var(--hint-color); padding: 20px; font-size: 14px; }
+        .empty { text-align: center; color: var(--hint-color); padding: 30px 20px; font-size: 14px; line-height: 1.5; }
         .hidden { display: none !important; }
         
         .toast {
-            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-            background: rgba(0,0,0,0.8); color: white; padding: 10px 20px;
-            border-radius: 20px; font-size: 14px; z-index: 1000;
-            opacity: 0; transition: opacity 0.3s; pointer-events: none;
-            white-space: nowrap;
+            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+            background: rgba(30,30,30,0.9); color: white; padding: 12px 24px;
+            border-radius: 24px; font-size: 14px; z-index: 1000;
+            opacity: 0; transition: all 0.3s ease; pointer-events: none;
+            white-space: nowrap; backdrop-filter: blur(10px);
         }
-        .toast.show { opacity: 1; }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
         
-        .row { display: flex; gap: 8px; margin-top: 8px; }
+        .row { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
         .row > * { margin: 0; }
+        .flex-1 { flex: 1; }
+        
+        .badge { 
+            display: inline-block; padding: 2px 8px; border-radius: 10px; 
+            font-size: 12px; font-weight: 600; background: var(--button-color); color: white;
+        }
+        .badge.done { background: var(--success-color); }
     </style>
 </head>
 <body>
     <!-- ЭКРАН АВТОРИЗАЦИИ -->
     <div id="login-screen">
         <h1>🏠 HomeTasks Split</h1>
-        <div class="card" style="text-align:center;">
-            <p style="margin-bottom:16px; color:var(--hint-color)">Автоматическое распределение бытовых задач</p>
-            <button onclick="login()">Войти через Telegram</button>
+        <div class="card" style="text-align:center; padding: 30px 20px;">
+            <p style="margin-bottom:20px; color:var(--hint-color); line-height:1.5;">
+                Автоматическое распределение<br>бытовых задач в группе
+            </p>
+            <button onclick="login()" style="padding: 16px;">Войти через Telegram</button>
         </div>
     </div>
 
@@ -112,26 +128,26 @@
         <h1>🏠 HomeTasks</h1>
         
         <!-- УПРАВЛЕНИЕ ГРУППАМИ -->
-        <div id="group-select" class="card">
+        <div class="card">
             <select id="group-selector" onchange="selectGroup(this.value)">
                 <option value="">— Выберите группу —</option>
             </select>
             <div class="row">
-                <input type="text" id="new-group-name" placeholder="Новая группа..." style="flex:1;">
-                <button class="small" onclick="createGroup()" style="width:auto;">+</button>
-                <button class="danger small" onclick="deleteCurrentGroup()" style="width:auto;" title="Удалить выбранную группу">🗑</button>
+                <input type="text" id="new-group-name" placeholder="Название новой группы" class="flex-1">
+                <button class="small" onclick="createGroup()">+</button>
+                <button class="danger small icon-btn" onclick="deleteCurrentGroup()" title="Удалить группу">🗑</button>
             </div>
         </div>
 
         <!-- СПИСОК УЧАСТНИКОВ -->
         <div id="members-section" class="hidden">
-            <h2>👥 Участники (<span id="member-count">0</span>)</h2>
+            <h2>👥 Участники <span id="member-count" class="badge">0</span></h2>
             <div class="card">
                 <div class="row">
-                    <input type="text" id="new-member-name" placeholder="Имя или @username" style="flex:1;">
-                    <button class="small" onclick="addMember()" style="width:auto;">Добавить</button>
+                    <input type="text" id="new-member-name" placeholder="Имя или @username" class="flex-1">
+                    <button class="small" onclick="addMember()">Добавить</button>
                 </div>
-                <div id="members-list"></div>
+                <div id="members-list" style="margin-top: 8px;"></div>
             </div>
         </div>
 
@@ -139,13 +155,14 @@
         <div id="tasks-section" class="hidden">
             <h2>📋 Задачи</h2>
             <div class="card">
-                <input type="text" id="new-task-title" placeholder="Название задачи...">
+                <input type="text" id="new-task-title" placeholder="Что нужно сделать?">
                 <select id="task-assignee">
                     <option value="">Без исполнителя</option>
                 </select>
                 <div class="row">
-                    <button onclick="createTask()" style="flex:1;">Создать задачу</button>
-                    <button class="secondary small" onclick="rotateTasks()" style="width:auto;" title="Перераспределить по кругу">🔄</button>
+                    <button onclick="createTask()" class="flex-1">Создать задачу</button>
+                    <button class="secondary small icon-btn" onclick="rotateTasks()" title="Ротация по кругу">🔄</button>
+                    <button class="small icon-btn" onclick="refreshData()" title="Обновить данные" style="background: var(--secondary-bg); color: var(--text-color); border: 1px solid rgba(128,128,128,0.2);">↻</button>
                 </div>
             </div>
             <div id="tasks-list"></div>
@@ -160,7 +177,8 @@
 const API = 'https://hometasks-mvp.onrender.com/api/v1';
 let token = null;
 let currentGroupId = null;
-let members = []; // Кэш участников текущей группы
+let members = [];
+let refreshInterval = null;
 const tg = window.Telegram.WebApp;
 
 // === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
@@ -183,9 +201,9 @@ async function api(method, path, body = null) {
     
     let data;
     try { data = JSON.parse(text); } 
-    catch (e) { throw new Error(`Сервер вернул ошибку: ${text.substring(0, 100)}`); }
+    catch (e) { throw new Error(`Сервер вернул ошибку: ${text.substring(0, 150)}`); }
     
-    if (!res.ok) throw new Error(data.detail || `Ошибка ${res.status}: ${text.substring(0, 100)}`);
+    if (!res.ok) throw new Error(data.detail || `Ошибка ${res.status}: ${text.substring(0, 150)}`);
     return data;
 }
 
@@ -203,7 +221,7 @@ async function login() {
         document.getElementById('main-screen').classList.remove('hidden');
         tg.expand();
         await loadGroups();
-        showToast('Добро пожаловать!');
+        showToast('Добро пожаловать! 👋');
     } catch (e) { showToast('Ошибка входа: ' + e.message); }
 }
 
@@ -212,33 +230,31 @@ async function loadGroups() {
     try {
         const groups = await api('GET', '/groups/');
         const sel = document.getElementById('group-selector');
+        const currentVal = sel.value;
         sel.innerHTML = '<option value="">— Выберите группу —</option>';
         groups.forEach(g => {
             sel.innerHTML += `<option value="${g.id}">${g.name}</option>`;
         });
-        
-        // Если есть сохраненная группа в селекте, восстанавливаем её
-        if (currentGroupId && groups.some(g => g.id === currentGroupId)) {
-            sel.value = currentGroupId;
-        }
-    } catch(e) { console.error(e); }
+        if (currentVal && groups.some(g => g.id == currentVal)) sel.value = currentVal;
+    } catch(e) { console.error('Load groups error:', e); }
 }
 
 async function createGroup() {
     const name = document.getElementById('new-group-name').value.trim();
-    if (!name) return showToast('Введите название');
+    if (!name) return showToast('Введите название группы');
     try {
         const g = await api('POST', '/groups/', { name });
         document.getElementById('new-group-name').value = '';
         await loadGroups();
         document.getElementById('group-selector').value = g.id;
         selectGroup(g.id);
-        showToast(`Группа "${g.name}" создана!`);
+        showToast(`Группа "${g.name}" создана! 🎉`);
     } catch(e) { showToast(e.message); }
 }
 
 async function deleteCurrentGroup() {
-    if (!currentGroupId || !confirm('Удалить эту группу навсегда? Все задачи и участники будут потеряны.')) return;
+    if (!currentGroupId) return showToast('Выберите группу');
+    if (!confirm('Удалить группу навсегда? Все задачи и участники будут потеряны.')) return;
     try {
         await api('DELETE', `/groups/${currentGroupId}`);
         showToast('Группа удалена');
@@ -250,6 +266,9 @@ async function deleteCurrentGroup() {
 }
 
 function selectGroup(id) {
+    // Очищаем предыдущий интервал
+    if (refreshInterval) clearInterval(refreshInterval);
+    
     if (!id) {
         currentGroupId = null;
         document.getElementById('members-section').classList.add('hidden');
@@ -259,8 +278,25 @@ function selectGroup(id) {
     currentGroupId = parseInt(id);
     document.getElementById('members-section').classList.remove('hidden');
     document.getElementById('tasks-section').classList.remove('hidden');
+    
+    // Загружаем данные сразу
     loadMembers();
     loadTasks();
+    
+    // Запускаем автообновление каждые 30 секунд
+    refreshInterval = setInterval(() => {
+        if (currentGroupId) {
+            loadMembers().catch(console.error);
+            loadTasks().catch(console.error);
+        }
+    }, 30000);
+}
+
+async function refreshData() {
+    if (!currentGroupId) return;
+    showToast('Обновление... ↻');
+    await Promise.all([loadMembers(), loadTasks()]);
+    showToast('Данные обновлены ✓');
 }
 
 // === УЧАСТНИКИ ===
@@ -271,20 +307,24 @@ async function loadMembers() {
         const list = document.getElementById('members-list');
         
         if (members.length === 0) {
-            list.innerHTML = '<div class="empty">Нет участников</div>';
+            list.innerHTML = '<div class="empty">Пока никого нет.<br>Добавьте первого участника!</div>';
         } else {
             list.innerHTML = members.map(m => 
-                `<div class="member-item"><span>${m.username || m.telegram_id}</span></div>`
+                `<div class="member-item"><span>${m.username || 'Пользователь #' + m.telegram_id}</span></div>`
             ).join('');
         }
         
-        // Обновляем селект исполнителей для задач
+        // Обновляем селект исполнителей
         const sel = document.getElementById('task-assignee');
+        const currentAssignee = sel.value;
         sel.innerHTML = '<option value="">Без исполнителя</option>';
         members.forEach(m => {
             sel.innerHTML += `<option value="${m.telegram_id}">${m.username || m.telegram_id}</option>`;
         });
-    } catch(e) { console.error(e); }
+        if (currentAssignee && members.some(m => m.telegram_id == currentAssignee)) {
+            sel.value = currentAssignee;
+        }
+    } catch(e) { console.error('Load members error:', e); }
 }
 
 async function addMember() {
@@ -294,7 +334,7 @@ async function addMember() {
         const res = await api('POST', '/groups/members/', { group_id: currentGroupId, user_name: name });
         document.getElementById('new-member-name').value = '';
         await loadMembers();
-        showToast(`${res.username || 'Участник'} добавлен`);
+        showToast(`${res.username || 'Участник'} добавлен ✓`);
     } catch(e) { showToast(e.message); }
 }
 
@@ -304,29 +344,30 @@ async function loadTasks() {
         const tasks = await api('GET', `/tasks/group/${currentGroupId}`);
         const list = document.getElementById('tasks-list');
         
-        if (tasks.length === 0) {
-            list.innerHTML = '<div class="empty">Нет активных задач</div>';
+        if (!tasks || tasks.length === 0) {
+            list.innerHTML = '<div class="empty">Нет активных задач.<br>Создайте первую задачу выше! ☝️</div>';
             return;
         }
         
-        // Создаем мапу telegram_id -> username для быстрого поиска
         const memberMap = {};
         members.forEach(m => memberMap[m.telegram_id] = m.username || m.telegram_id);
         
         list.innerHTML = tasks.map(t => {
+            const isDone = !!t.completed_at;
             const assigneeName = t.assigned_to_telegram_id ? (memberMap[t.assigned_to_telegram_id] || 'Неизвестно') : 'Не назначено';
+            
             return `
-            <div class="card task-item" style="flex-direction:column; align-items:flex-start;">
-                <div class="task-title">${t.title}</div>
-                <div class="task-meta">👤 ${assigneeName} • Каждые ${t.frequency_days} дн.</div>
+            <div class="task-card" style="${isDone ? 'opacity:0.6;' : ''}">
+                <div class="task-title">${isDone ? '✅ ' : ''}${t.title}</div>
+                <div class="task-meta">👤 ${assigneeName} • Каждые ${t.frequency_days} дн.${isDone ? ' • Выполнено' : ''}</div>
                 <div class="task-actions">
-                    <button class="small" onclick="completeTask(${t.id})">✓ Выполнить</button>
+                    ${!isDone ? `<button class="small success" onclick="completeTask(${t.id})">✓ Выполнить</button>` : ''}
                     <button class="secondary small" onclick="skipTask(${t.id})">⏭ Пропустить</button>
-                    <button class="danger small" onclick="deleteTask(${t.id})">🗑 Удалить</button>
+                    <button class="danger small" onclick="deleteTask(${t.id})">🗑</button>
                 </div>
             </div>`;
         }).join('');
-    } catch(e) { console.error(e); }
+    } catch(e) { console.error('Load tasks error:', e); }
 }
 
 async function createTask() {
@@ -342,28 +383,30 @@ async function createTask() {
         document.getElementById('new-task-title').value = '';
         document.getElementById('task-assignee').value = '';
         await loadTasks();
-        showToast('Задача создана');
+        showToast('Задача создана! 📝');
     } catch(e) { showToast(e.message); }
 }
 
 async function completeTask(id) {
     try {
-        // Используем update с completed_at, так как отдельного эндпоинта может не быть
-        await api('PUT', `/tasks/${id}`, { completed_at: new Date().toISOString() });
+        // Отправляем текущую дату в ISO формате
+        const now = new Date().toISOString();
+        await api('PUT', `/tasks/${id}`, { completed_at: now });
         await loadTasks();
-        showToast('Задача выполнена!');
-    } catch(e) { showToast(e.message); }
+        showToast('Задача выполнена! 🎉');
+    } catch(e) { showToast('Ошибка: ' + e.message); }
 }
 
 async function skipTask(id) {
     try {
         await api('PUT', `/tasks/${id}/skip`);
         await loadTasks();
-        showToast('Задача пропущена');
+        showToast('Задача пропущена ⏭');
     } catch(e) { showToast(e.message); }
 }
 
 async function deleteTask(id) {
+    if (!confirm('Удалить эту задачу?')) return;
     try {
         await api('DELETE', `/tasks/${id}`);
         await loadTasks();
@@ -376,11 +419,11 @@ async function rotateTasks() {
     try {
         const res = await api('POST', `/tasks/group/${currentGroupId}/rotate`);
         await loadTasks();
-        showToast(res.message || 'Ротация выполнена');
+        showToast(res.message || 'Ротация выполнена 🔄');
     } catch(e) { showToast(e.message); }
 }
 
-// Инициализация при загрузке
+// Инициализация
 tg.ready();
 </script>
 </body>
