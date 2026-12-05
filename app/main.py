@@ -3,12 +3,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.api import groups, tasks, stats, auth
 from app.scheduler import start_scheduler, stop_scheduler
+from app.database import engine, Base
 
-# 1. Сначала определяем lifespan
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # 1. ПРИ ЗАПУСКЕ: Создаем таблицы, если их нет
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    
+    # 2. Только после этого запускаем шедулер
     start_scheduler()
     yield
+    
+    # 3. При остановке выключаем шедулер
     stop_scheduler()
 
 # 2. Создаем ОДИН экземпляр приложения с lifespan

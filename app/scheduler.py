@@ -10,7 +10,8 @@ from app.models import Task, User
 from datetime import datetime
 
 # Создаем ОТДЕЛЬНЫЙ синхронный движок для шедулера (APScheduler не любит async engine)
-sync_engine = create_engine(settings.DATABASE_URL.replace("+asyncpg", "+psycopg2"))
+SYNC_DB_URL = settings.DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://")
+sync_engine = create_engine(SYNC_DB_URL)
 
 def send_telegram_message(chat_id: int, text: str):
     """Отправляет сообщение через Bot API"""
