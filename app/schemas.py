@@ -37,8 +37,8 @@ class TaskResponse(BaseModel):
     class Config:
         from_attributes = True
 
-# --- Пользователи (для отображения в группе) ---
 class UserInGroup(BaseModel):
+    id: int
     telegram_id: int
     username: Optional[str] = None
     

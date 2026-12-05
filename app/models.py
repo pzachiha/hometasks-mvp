@@ -1,6 +1,15 @@
-from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Boolean, ForeignKey, Text
+# app/models.py
+from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Boolean, ForeignKey, Text, Table
 from sqlalchemy.sql import func
 from app.base import Base
+
+# Таблица связи "многие ко многим"
+group_members = Table(
+    'group_members',
+    Base.metadata,
+    Column('user_id', Integer, ForeignKey('users.id'), primary_key=True),
+    Column('group_id', Integer, ForeignKey('groups.id'), primary_key=True)
+)
 
 class Group(Base):
     __tablename__ = "groups"
@@ -12,9 +21,11 @@ class Group(Base):
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
-    telegram_id = Column(BigInteger, unique=True, nullable=False) 
-    username = Column(String)
-    group_id = Column(Integer, ForeignKey("groups.id"))
+    telegram_id = Column(BigInteger, unique=True, nullable=False, index=True) # Уникален глобально
+    username = Column(String, nullable=True)
+    
+    # Связь с группами через промежуточную таблицу
+    groups = None # Можно добавить relationship позже, если понадобится
 
 class Task(Base):
     __tablename__ = "tasks"
@@ -22,8 +33,7 @@ class Task(Base):
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     frequency_days = Column(Integer, default=7)
-    assigned_to = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assigned_to_telegram_id = Column(BigInteger, ForeignKey("users.telegram_id"), nullable=True)
     group_id = Column(Integer, ForeignKey("groups.id"), nullable=False)
     is_active = Column(Boolean, default=True)
     completed_at = Column(DateTime(timezone=True), nullable=True)
-    assigned_to_telegram_id = Column(BigInteger, ForeignKey("users.telegram_id"), nullable=True)
