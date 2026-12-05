@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
 from typing import List
 from app.database import get_db
-from app.models import Task, User
+from app.models import Task, User, group_members
 from app.schemas import TaskCreate, TaskUpdate, TaskResponse
 from app.auth import get_current_user
 
@@ -16,17 +16,19 @@ async def create_task(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Создает задачу в группе."""
-    # Проверяем доступ к группе
-    stmt = select(User).where(User.group_id == group_id, User.telegram_id == current_user["telegram_id"])
-    res = await db.execute(stmt)
-    if not res.scalar_one_or_none():
-        raise HTTPException(status_code=403, detail="Нет доступа к этой группе")
+    # Проверка доступа (через group_members!)
+    stmt_check = select(group_members.c.user_id).where(
+        group_members.c.group_id == group_id,
+        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
+    )
+    if not (await db.execute(stmt_check)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Нет доступа")
 
     new_task = Task(
         title=task_data.title,
         frequency_days=task_data.frequency_days,
-        group_id=group_id
+        group_id=group_id,
+        assigned_to_telegram_id=task_data.assigned_to_telegram_id # Может быть None
     )
     db.add(new_task)
     await db.commit()
