@@ -1,30 +1,23 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from app.api import groups, tasks, stats, auth
-from app.scheduler import start_scheduler, stop_scheduler
-from app.database import engine
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from app.base import Base
-from fastapi.staticfiles import StaticFiles
+from app.database import engine
+from app.scheduler import start_scheduler, stop_scheduler
+from app.api import groups, tasks, stats, auth
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 1. ПРИ ЗАПУСКЕ: Создаем таблицы, если их нет
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    
-    # 2. Только после этого запускаем шедулер
     start_scheduler()
     yield
-    
-    # 3. При остановке выключаем шедулер
     stop_scheduler()
 
-# 2. Создаем ОДИН экземпляр приложения с lifespan
 app = FastAPI(title="HomeTasks Split MVP", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# 3. Настраиваем middleware
+# Разрешаем CORS для всех источников (важно для Telegram WebApp!)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -33,12 +26,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 4. Подключаем роутеры
+# Подключаем роутеры API
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(groups.router, prefix="/api/v1")
 app.include_router(tasks.router, prefix="/api/v1")
 app.include_router(stats.router, prefix="/api/v1")
 
+# НОВЫЙ ЭНДПОИНТ ДЛЯ ФРОНТЕНДА
+@app.get("/app", response_class=HTMLResponse)
+async def serve_frontend(request: Request):
+    with open("templates/test_frontend.html", "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
 @app.get("/health")
 def health_check():
-    return {"status": "ok", "db": "postgresql"}
+    return {"status": "ok"}
