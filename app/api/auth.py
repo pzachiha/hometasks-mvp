@@ -44,15 +44,15 @@ async def login(
     if not db_user:
         # Если пользователя нет — создаем (без группы пока)
         db_user = User(
-            telegram_id=telegram_id,
-            username=username or first_name or f"user_{telegram_id}"
+         telegram_id=int(telegram_id),  # <-- Явно приводим к целому числу
+         username=username or first_name or f"user_{telegram_id}"
         )
         db.add(db_user)
         await db.commit()
         await db.refresh(db_user)
 
     # 4. Генерируем JWT токен
-    token = create_access_token(data={"sub": str(telegram_id)})
+    token = create_access_token(data={"sub": str(int(telegram_id))}) 
     
     return {
         "access_token": token,

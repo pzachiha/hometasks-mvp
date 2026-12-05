@@ -42,8 +42,8 @@ async def get_group_members(
     current_user: dict = Depends(get_current_user)
 ):
     """Получает список участников группы."""
-    # Проверка: существует ли группа и является ли текущий юзер её участником
-    stmt = select(User).where(User.group_id == group_id, User.telegram_id == current_user["telegram_id"])
+    user_tid = int(current_user["telegram_id"])
+    stmt = select(User).where(User.group_id == group_id, User.telegram_id == user_tid)
     result = await db.execute(stmt)
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=403, detail="Доступ запрещен или группа не найдена")
