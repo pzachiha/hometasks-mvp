@@ -10,8 +10,6 @@ from datetime import datetime
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
-# app/api/tasks.py
-# app/api/tasks.py
 @router.post("/group/{group_id}", response_model=TaskResponse)
 async def create_task(
     group_id: int,
@@ -116,42 +114,66 @@ async def skip_task(
     await db.refresh(task)
     return task
 
+# app/api/tasks.py
 @router.post("/group/{group_id}/rotate")
 async def rotate_tasks(
     group_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    Перераспределяет все активные задачи группы между участниками по кругу.
-    """
-    # 1. Получаем список участников группы (сортируем по ID для стабильности)
-    stmt_users = select(User).where(User.group_id == group_id).order_by(User.telegram_id)
-    res_users = await db.execute(stmt_users)
-    members = res_users.scalars().all()
+    """Перераспределяет задачи по кругу между участниками группы."""
     
-    if len(members) < 2:
-        raise HTTPException(status_code=400, detail="Нужно минимум 2 участника для ротации")
-        
-    member_ids = [m.telegram_id for m in members]
+    # 1. Получаем ID текущего пользователя
+    stmt_uid = select(User.id).where(User.telegram_id == current_user["telegram_id"])
+    uid_res = await db.execute(stmt_uid)
+    user_id = uid_res.scalar_one_or_none()
     
-    # 2. Получаем все активные задачи группы
-    stmt_tasks = select(Task).where(Task.group_id == group_id, Task.is_active == True)
+    if not user_id:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+
+    # 2. Проверяем доступ к группе через связующую таблицу
+    stmt_check = select(group_members.c.user_id).where(
+        group_members.c.group_id == group_id,
+        group_members.c.user_id == user_id
+    )
+    if not (await db.execute(stmt_check)).scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Нет доступа к этой группе")
+
+    # 3. Получаем ВСЕХ участников группы (их telegram_id)
+    stmt_members = (
+        select(User.telegram_id)
+        .join(group_members, User.id == group_members.c.user_id)
+        .where(group_members.c.group_id == group_id)
+        .order_by(User.id) # Важно: сортировка для стабильности порядка
+    )
+    res_members = await db.execute(stmt_members)
+    member_tids = [row[0] for row in res_members.all()]
+
+    if len(member_tids) < 1:
+        raise HTTPException(status_code=400, detail="В группе нет участников для назначения")
+
+    # 4. Получаем активные задачи без исполнителя ИЛИ все активные задачи (зависит от логики)
+    # Обычно ротация переназначает ВСЕ активные задачи
+    stmt_tasks = select(Task).where(
+        Task.group_id == group_id, 
+        Task.is_active == True
+    )
     res_tasks = await db.execute(stmt_tasks)
     tasks = res_tasks.scalars().all()
-    
+
     if not tasks:
-        raise HTTPException(status_code=404, detail="Нет активных задач для ротации")
-        
-    # 3. Назначаем исполнителей по кругу
+        return {"message": "Нет активных задач для ротации"}
+
+    # 5. Назначаем по кругу
     for i, task in enumerate(tasks):
-        next_assignee_id = int(member_ids[i % len(member_ids)]) 
-        task.assigned_to_telegram_id = next_assignee_id
-        task.completed_at = None
+        # Берем telegram_id участника по индексу
+        assignee_tid = member_tids[i % len(member_tids)]
+        task.assigned_to_telegram_id = assignee_tid
+        task.completed_at = None # Сброс выполнения при новой ротации
         
     await db.commit()
     
     return {
-        "message": f"Задачи перераспределены между {len(members)} участниками",
+        "message": f"Задачи перераспределены между {len(member_tids)} участниками",
         "tasks_count": len(tasks)
     }
