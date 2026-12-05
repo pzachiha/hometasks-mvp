@@ -1,0 +1,6 @@
+.env
+find_chats.py
+hometasks.db
+__pycache__/
+*.pyc
+.DS_Store
