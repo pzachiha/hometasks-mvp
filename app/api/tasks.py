@@ -10,27 +10,28 @@ from app.auth import get_current_user
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
 # app/api/tasks.py
+# app/api/tasks.py
 @router.post("/group/{group_id}", response_model=TaskResponse)
 async def create_task(
     group_id: int,
-    task_data: TaskCreate,
+    task_data: TaskCreate, # Убедись, что в схеме есть assigned_to_telegram_id: Optional[int] = None
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    # 1. Проверяем доступ через новую таблицу group_members
+    # Проверка доступа
     stmt_check = select(group_members.c.user_id).where(
         group_members.c.group_id == group_id,
         group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
     )
     if not (await db.execute(stmt_check)).scalar_one_or_none():
-        raise HTTPException(status_code=403, detail="Нет доступа к этой группе")
+        raise HTTPException(status_code=403, detail="Нет доступа")
 
-    # 2. Создаём задачу. assigned_to_telegram_id может быть None
+    # Создаем задачу
     new_task = Task(
         title=task_data.title,
         frequency_days=task_data.frequency_days,
         group_id=group_id,
-        assigned_to_telegram_id=task_data.assigned_to_telegram_id 
+        assigned_to_telegram_id=task_data.assigned_to_telegram_id # Может быть None
     )
     db.add(new_task)
     await db.commit()
@@ -51,29 +52,21 @@ async def get_tasks(
 @router.put("/{task_id}", response_model=TaskResponse)
 async def update_task(
     task_id: int,
-    task_data: TaskUpdate,
+    update_data: dict, # Или создай схему TaskUpdate
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Редактирует задачу (название, частоту, исполнителя)."""
     stmt = select(Task).where(Task.id == task_id)
-    result = await db.execute(stmt)
-    task = result.scalar_one_or_none()
-    
+    res = await db.execute(stmt)
+    task = res.scalar_one_or_none()
     if not task:
         raise HTTPException(status_code=404, detail="Задача не найдена")
-        
-    # Проверка прав (упрощенная: любой участник группы может редактировать)
-    # В реальном проекте лучше проверить group_id задачи
     
-    if task_data.title is not None:
-        task.title = task_data.title
-    if task_data.frequency_days is not None:
-        task.frequency_days = task_data.frequency_days
-        
-    # Если меняем исполнителя по Telegram ID
-    if task_data.assigned_to_telegram_id is not None:
-        task.assigned_to_telegram_id = task_data.assigned_to_telegram_id
+    # Обновляем поля
+    if "completed_at" in update_data:
+        task.completed_at = update_data["completed_at"]
+    if "title" in update_data:
+        task.title = update_data["title"]
         
     await db.commit()
     await db.refresh(task)
@@ -145,9 +138,9 @@ async def rotate_tasks(
         
     # 3. Назначаем исполнителей по кругу
     for i, task in enumerate(tasks):
-        next_assignee_id = member_ids[i % len(member_ids)]
+        next_assignee_id = int(member_ids[i % len(member_ids)]) 
         task.assigned_to_telegram_id = next_assignee_id
-        task.completed_at = None # Сбрасываем статус выполнения при новой ротации
+        task.completed_at = None
         
     await db.commit()
     

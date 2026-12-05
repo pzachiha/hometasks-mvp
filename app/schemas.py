@@ -15,8 +15,9 @@ class GroupResponse(BaseModel):
         from_attributes = True
 
 class TaskCreate(BaseModel):
-    title: str = Field(..., example="Вынести мусор")
-    frequency_days: int = Field(default=7, ge=1)
+    title: str
+    frequency_days: int = 7
+    assigned_to_telegram_id: Optional[int] = None # <-- ВАЖНО!
 
 class TaskUpdate(BaseModel):
     title: Optional[str] = None
