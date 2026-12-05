@@ -5,6 +5,7 @@ from app.api import groups, tasks, stats, auth
 from app.scheduler import start_scheduler, stop_scheduler
 from app.database import engine
 from app.base import Base
+from fastapi.staticfiles import StaticFiles
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI):
 
 # 2. Создаем ОДИН экземпляр приложения с lifespan
 app = FastAPI(title="HomeTasks Split MVP", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # 3. Настраиваем middleware
 app.add_middleware(
