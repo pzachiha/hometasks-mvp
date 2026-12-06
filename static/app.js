@@ -3,10 +3,10 @@
 const API = '/api/v1', tg = window.Telegram?.WebApp;
 let token = null, groupId = null, members = [], tasks = [], timer = null, toastTimer, selectedDay = 0;
 
-// === УТИЛИТЫ ===
 const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d };
 const isoDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const parseDate = s => { if(!s) return today(); const [y,m,d] = String(s).slice(0,10).split('-').map(Number); return new Date(y,m-1,d) };
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -39,7 +39,6 @@ async function api(method, path, body) {
     }
 }
 
-// === АВТОРИЗАЦИЯ ===
 async function login() {
     if (!tg?.initData) {
         $('login-hint').textContent = 'Вход доступен только при открытии приложения внутри Telegram.';
@@ -60,7 +59,6 @@ async function login() {
     } catch(e) { toast(e.message); }
 }
 
-// === ГРУППЫ ===
 async function loadGroups() {
     try {
         const a = await api('GET','/groups/'), s = $('group-selector'), old = groupId;
@@ -114,15 +112,19 @@ async function selectGroup(id) {
 async function refresh(show=true) {
     if (!groupId) return;
     try {
+        // Запрашиваем данные параллельно
         const [m, t] = await Promise.all([
             api('GET',`/groups/${groupId}/members`), 
             api('GET',`/tasks/group/${groupId}`)
         ]);
         members = m; 
         tasks = t;
+        
+        // Принудительная перерисовка всех блоков
         renderMembers(); 
         renderTasks(); 
         renderCalendar();
+        
         if (show) toast('Данные обновлены');
     } catch(e) { 
         if(show) toast(e.message); 
@@ -130,7 +132,6 @@ async function refresh(show=true) {
     }
 }
 
-// === УЧАСТНИКИ ===
 function renderMembers() {
     $('member-count').textContent = members.length;
     $('people-count').textContent = members.length;
@@ -147,13 +148,18 @@ function renderMembers() {
         }).join('');
     }
 
+    // Обновляем селект исполнителей, сохраняя текущий выбор если возможно
     const s = $('task-assignee'), v = s.value;
     s.innerHTML = '<option value="">Не назначать пока</option>' + members.map(m => 
         `<option value="${m.telegram_id}">${esc(m.username||m.telegram_id)}</option>`
     ).join('');
     
-    if (v && [...s.options].some(o => o.value === v)) s.value = v;
-    else s.value = "";
+    // Восстанавливаем выбор, если участник всё ещё в списке
+    if (v && [...s.options].some(o => o.value === v)) {
+        s.value = v;
+    } else {
+        s.value = "";
+    }
 }
 
 async function addMember(e) {
@@ -163,7 +169,7 @@ async function addMember(e) {
     try {
         await api('POST','/groups/members/',{group_id:groupId,user_name});
         $('new-member-name').value = '';
-        await refresh(false);
+        await refresh(false); // Полное обновление после добавления
         toast('Участник добавлен');
     } catch(x) { toast(x.message); }
 }
@@ -177,7 +183,6 @@ async function removeMember(id) {
     } catch(e) { toast(e.message); }
 }
 
-// === ЗАДАЧИ И КАЛЕНДАРЬ ===
 function plural(n) {
     return n%10===1 && n%100!==11 ? 'задача' : n%10>=2 && n%10<=4 && !(n%100>=12 && n%100<=14) ? 'задачи' : 'задач';
 }
@@ -249,6 +254,7 @@ function renderCalendar() {
         </button>`;
     }).join('');
 
+    // Безопасная отрисовка деталей дня
     let detail = document.getElementById('day-detail');
     if (!detail) {
         detail = document.createElement('div');
@@ -326,7 +332,7 @@ async function rotate() {
     } catch(e) { toast(e.message); }
 }
 
-// === СОБЫТИЯ ===
+// Event listeners
 $('login-button').addEventListener('click', login);
 $('create-group-form').addEventListener('submit', createGroup);
 $('delete-group-button').addEventListener('click', deleteGroup);

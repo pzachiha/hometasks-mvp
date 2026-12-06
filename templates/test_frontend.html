@@ -10,14 +10,16 @@
 </head>
 <body>
 <div class="shell">
+    <!-- HEADER -->
     <header class="top">
         <a class="brand">
             <span class="logo">⌂</span>
-            <span><b>home<span>tasks</span></b><small>Домашние дела без лишней суеты</small></span>
+            <span><b>home<span>tasks</span></b><small>Домашние дела без суеты</small></span>
         </a>
         <span class="pill">✿ вместе уютнее</span>
     </header>
 
+    <!-- LOGIN SCREEN -->
     <section id="login-screen" class="welcome">
         <div class="art">
             <div class="sun">☼</div>
@@ -28,26 +30,26 @@
         <div class="welcome-copy">
             <small class="eyebrow">ВАШ ДОМ · ВАША КОМАНДА</small>
             <h1>Порядок дома —<br><em>общее дело.</em></h1>
-            <p>Планируйте домашние дела, выбирайте дни, следите за очередью и радуйтесь маленьким победам.</p>
+            <p>Планируйте домашние дела, выбирайте дни и следите за очередью.</p>
             <button id="login-button" class="primary wide">Войти через Telegram ↗</button>
             <small id="login-hint" class="hint">Откройте приложение внутри Telegram, чтобы войти.</small>
         </div>
     </section>
 
+    <!-- MAIN SCREEN -->
     <main id="main-screen" class="hidden">
         <div class="intro">
             <div>
                 <small class="eyebrow">ВАШЕ ПРОСТРАНСТВО</small>
                 <h1>Всё по <em>полочкам.</em></h1>
-                <p>Маленькие дела — большой уют.</p>
             </div>
             <div class="flower">✿</div>
         </div>
 
+        <!-- GROUPS PANEL -->
         <section class="panel">
             <div class="section-title">
                 <div><small class="eyebrow">КОМАНДА</small><h2>Моя группа</h2></div>
-                <span class="number">01</span>
             </div>
             <div class="group-row">
                 <label class="field grow">Текущая группа
@@ -63,30 +65,32 @@
         </section>
 
         <div id="workspace" class="hidden">
+            <!-- STATS -->
             <div class="stats">
-                <article><small>АКТИВНЫХ ДЕЛ</small><strong id="total-count">0</strong><span>в этой группе</span></article>
-                <article class="mint"><small>ВЫПОЛНЕНО</small><strong id="done-count">0</strong><span>можно выдохнуть</span></article>
-                <article class="lilac"><small>УЧАСТНИКОВ</small><strong id="people-count">0</strong><span>одна команда</span></article>
+                <article><small>АКТИВНЫХ ДЕЛ</small><strong id="total-count">0</strong></article>
+                <article class="mint"><small>ВЫПОЛНЕНО</small><strong id="done-count">0</strong></article>
+                <article class="lilac"><small>УЧАСТНИКОВ</small><strong id="people-count">0</strong></article>
             </div>
 
+            <!-- CALENDAR -->
             <section class="panel calendar-panel">
                 <div class="section-title">
-                    <div><small class="eyebrow">НЕБОЛЬШОЙ ПЛАН</small><h2>Календарь недели</h2></div>
-                    <span class="calendar-icon">▦</span>
+                    <div><small class="eyebrow">ПЛАН НА НЕДЕЛЮ</small><h2>Календарь</h2></div>
                 </div>
                 <div class="calendar-head">
                     <span id="week-label">Ближайшие 7 дней</span>
-                    <span class="legend"><i></i> запланировано</span>
                 </div>
                 <div id="calendar" class="calendar"></div>
-                <p class="calendar-note">Нажмите на день, чтобы увидеть дела. Повторяющиеся задачи появятся в календаре автоматически.</p>
+                <div id="day-detail" class="day-detail hidden"></div>
             </section>
 
+            <!-- TASKS -->
             <section class="panel">
                 <div class="section-title">
-                    <div><small class="eyebrow">ПЛАН НА ДОМ</small><h2>Задачи</h2></div>
-                    <button id="refresh-button" class="icon-btn">↻</button>
+                    <div><small class="eyebrow">СПИСОК ДЕЛ</small><h2>Задачи</h2></div>
+                    <button id="refresh-button" class="icon-btn" title="Обновить">↻</button>
                 </div>
+                
                 <form id="create-task-form" class="task-form">
                     <label class="field">Что нужно сделать?
                         <input id="new-task-title" maxlength="160" placeholder="Например, вынести мусор" required>
@@ -99,6 +103,7 @@
                             <input id="task-due" type="date">
                         </label>
                     </div>
+                    
                     <div class="form-grid recurrence">
                         <label class="field">Повторять
                             <select id="task-unit">
@@ -112,10 +117,10 @@
                                 <option value="1">Каждый период</option>
                                 <option value="2">Раз в 2 периода</option>
                                 <option value="3">Раз в 3 периода</option>
-                                <option value="4">Раз в 4 периода</option>
                             </select>
                         </label>
                     </div>
+
                     <div id="weekday-wrap" class="weekday-wrap">
                         <span class="field-label">В какие дни недели?</span>
                         <div class="weekdays">
@@ -128,42 +133,44 @@
                             <label><input type="checkbox" value="0"><span>Вс</span></label>
                         </div>
                     </div>
+
                     <label class="toggle-line">
                         <input id="task-auto-rotate" type="checkbox">
                         <span class="toggle-ui"></span>
-                        <span><b>Чередовать исполнителей</b><small>При каждом новом выполнении задача перейдёт следующему участнику</small></span>
+                        <span><b>Чередовать исполнителей</b><small>При выполнении задача перейдет следующему</small></span>
                     </label>
-                    <button class="primary add-task">Добавить задачу ＋</button>
+                    
+                    <button class="primary add-task" style="margin-top:15px;">Добавить задачу ＋</button>
                 </form>
-                <div class="toolbar">
-                    <span id="task-caption">Ваш список дел</span>
-                    <button id="rotate-button" class="soft">⤨ Автоматически распределить</button>
+
+                <div class="toolbar" style="margin-top:20px;">
+                    <span id="task-caption">Список дел пуст</span>
+                    <button id="rotate-button" class="soft">⤨ Распределить случайно</button>
                 </div>
-                <p class="rotate-hint">Кнопка распределит текущие задачи по участникам по очереди. Повторное нажатие сдвинет очередь дальше.</p>
-                <div id="tasks-list" class="list"><div class="empty">Загрузка задач…</div></div>
+                <div id="tasks-list" class="list" style="margin-top:10px;"></div>
             </section>
 
+            <!-- MEMBERS -->
             <section class="panel">
                 <div class="section-title">
-                    <div><small class="eyebrow">НЕ ОДИН НА ОДИН С БЫТОМ</small><h2>Участники <span id="member-count" class="count">0</span></h2></div>
-                    <span class="people">♧</span>
+                    <div><small class="eyebrow">УЧАСТНИКИ</small><h2>Команда <span id="member-count" class="count">0</span></h2></div>
                 </div>
                 <form id="add-member-form" class="inline">
                     <input id="new-member-name" maxlength="64" placeholder="Имя или @username" required>
                     <button class="secondary">Добавить</button>
                 </form>
-                <div id="members-list" class="members"></div>
-                <small class="hint">Участника можно добавить по имени или Telegram username.</small>
+                <div id="members-list" class="members" style="margin-top:15px;"></div>
             </section>
         </div>
     </main>
 
     <footer>
-        <span>HomeTasks Split</span>
-        <span>Больше порядка · меньше рутины</span>
+        <span>HomeTasks Split MVP</span>
     </footer>
 </div>
 <div id="toast" class="toast"></div>
+
+<!-- ПОДКЛЮЧАЕМ НАШ СТАБИЛЬНЫЙ JS -->
 <script src="/static/app.js" defer></script>
 </body>
 </html>
