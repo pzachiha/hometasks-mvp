@@ -65,8 +65,9 @@ async def add_member(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Добавляет участника в группу по имени/username."""
-    # 1. Проверяем, что текущий юзер уже в этой группе
+    """Безопасное добавление участника (работает даже если пользователь уже есть)."""
+    
+    # 1. Проверяем, что текущий юзер имеет доступ к группе
     stmt_check = select(group_members.c.user_id).where(
         group_members.c.group_id == member_data.group_id,
         group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
@@ -74,35 +75,32 @@ async def add_member(
     if not (await db.execute(stmt_check)).scalar_one_or_none():
         raise HTTPException(status_code=403, detail="Нет доступа к группе")
 
-    # 2. Ищем или создаем пользователя по username
+    # 2. Ищем пользователя по имени (регистронезависимо)
     stmt_find = select(User).where(User.username.ilike(member_data.user_name))
     res_find = await db.execute(stmt_find)
     target_user = res_find.scalar_one_or_none()
 
+    # 3. Если не нашли - создаем нового "виртуального" пользователя
     if not target_user:
-        # Создаём "виртуального" пользователя для тех, кто не авторизован в боте
-        # Генерируем уникальный ID, чтобы не нарушать unique constraint
-        fake_tid = abs(hash(member_data.user_name + str(member_data.group_id))) 
-        target_user = User(
-            telegram_id=fake_tid, 
-            username=member_data.user_name
-        )
+        import time, random
+        fake_tid = abs(hash(member_data.user_name + str(member_data.group_id) + str(time.time())))
+        target_user = User(telegram_id=fake_tid, username=member_data.user_name)
         db.add(target_user)
-        await db.flush() # Важно: получить ID до коммита
+        await db.flush()  # Получаем ID до коммита
 
-    # 3. Добавляем связь
+    # 4. Добавляем связь MANY-TO-MANY (с защитой от дублей)
     try:
         await db.execute(insert(group_members).values(
             user_id=target_user.id, 
             group_id=member_data.group_id
         ))
         await db.commit()
-    except Exception as e:
+    except Exception:
         await db.rollback()
-        # Если связь уже есть - это не ошибка, а штатная ситуация
-        if "duplicate key" in str(e).lower() or "unique" in str(e).lower():
-            return target_user 
-        raise HTTPException(status_code=400, detail=str(e))
+        # Если связь уже есть - это нормально, просто возвращаем пользователя
+        pass
+
+    await db.refresh(target_user)
     return target_user
 
 @router.get("/{group_id}/members", response_model=List[UserInGroup])

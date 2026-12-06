@@ -12,30 +12,12 @@ from app.api import groups, tasks, stats, auth
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        from sqlalchemy import text
-        try:
-            # Переносим старых пользователей из users.group_id в group_members
-            migration_sql = """
-            INSERT INTO group_members (user_id, group_id)
-            SELECT u.id, u.group_id 
-            FROM users u 
-            WHERE u.group_id IS NOT NULL 
-            AND NOT EXISTS (
-                SELECT 1 FROM group_members gm 
-                WHERE gm.user_id = u.id AND gm.group_id = u.group_id
-            )
-            ON CONFLICT DO NOTHING;
-            """
-            await conn.execute(text(migration_sql))
-            await conn.commit()
-            print("Старые данные участников мигрированы в group_members")
-        except Exception as e:
-            print(f"Миграция данных не требуется или уже выполнена: {e}")
-
+        # Блок миграции УДАЛЕН, так как group_id больше не существует
+    
     start_scheduler()
     yield
     stop_scheduler()
-
+    
 app = FastAPI(title="HomeTasks Split MVP", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
