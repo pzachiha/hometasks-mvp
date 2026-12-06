@@ -1,20 +1,11 @@
 (() => {
 'use strict';
-const API = '/api/v1', tg = window.Telegram?.WebApp, DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const API = '/api/v1', tg = window.Telegram?.WebApp;
 let token = null, groupId = null, members = [], tasks = [], timer = null, toastTimer, selectedDay = 0;
 
 const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d };
 const isoDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const parseDate = s => { if(!s) return today(); const [y,m,d] = String(s).slice(0,10).split('-').map(Number); return new Date(y,m-1,d) };
-
-let demoGroups = [{id:1,name:'Наша квартира',invite_code:'HOME-2026'}];
-let demoMembers = [{id:1,telegram_id:101,username:'Аня'},{id:2,telegram_id:102,username:'Миша'},{id:3,telegram_id:103,username:'Саша'}];
-let demoTasks = [
-    {id:1,title:'Вынести мусор',assigned_to_telegram_id:101,frequency_days:7,recurrence_unit:'week',recurrence_interval:1,weekdays:[1,3,5],due_date:isoDate(today()),auto_rotate:true,is_active:true,completed_at:null},
-    {id:2,title:'Помыть посуду',assigned_to_telegram_id:102,frequency_days:1,recurrence_unit:'day',recurrence_interval:1,weekdays:[],due_date:isoDate(today()),auto_rotate:false,is_active:true,completed_at:null},
-    {id:3,title:'Пропылесосить',assigned_to_telegram_id:103,frequency_days:14,recurrence_unit:'week',recurrence_interval:2,weekdays:[6],due_date:isoDate(today()),auto_rotate:true,is_active:true,completed_at:null},
-    {id:4,title:'Полить цветы',assigned_to_telegram_id:101,frequency_days:7,recurrence_unit:'week',recurrence_interval:1,weekdays:[2,4],due_date:isoDate(today()),auto_rotate:false,is_active:true,completed_at:null}
-];
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -28,85 +19,27 @@ function toast(s) {
 
 function memberName(id) {
     const m = members.find(x => Number(x.telegram_id) === Number(id));
-    return m?.username || 'Не назначено';
+    return m ? (m.username || `Пользователь ${m.telegram_id}`) : 'Не назначено';
 }
 
 async function api(method, path, body) {
-    if (DEMO) {
-        await new Promise(r => setTimeout(r, 90));
-        let m, t;
-        if (method==='GET' && path==='/groups/') return demoGroups;
-        if (method==='POST' && path==='/groups/') {
-            const g = {id:Date.now(),name:body.name,invite_code:'DEMO-'+Math.random().toString(36).slice(2,7).toUpperCase()};
-            demoGroups.push(g); return g;
-        }
-        if ((m=path.match(/^\/groups\/(\d+)\/members$/)) && method==='GET') return demoMembers;
-        if ((m=path.match(/^\/tasks\/group\/(\d+)$/)) && method==='GET') return demoTasks.filter(x=>x.is_active);
-        if (method==='POST' && path==='/groups/members/') {
-            const u = {id:Date.now(),telegram_id:Date.now(),username:body.user_name.replace(/^@/,'')};
-            demoMembers.push(u); return u;
-        }
-        if ((m=path.match(/^\/groups\/\d+\/members\/(\d+)$/)) && method==='DELETE') {
-            demoMembers = demoMembers.filter(x => x.id !== +m[1]); return {ok:true};
-        }
-        if ((m=path.match(/^\/tasks\/group\/(\d+)$/)) && method==='POST') {
-            demoTasks.push({id:Date.now(),...body,frequency_days:body.recurrence_unit==='day'?body.recurrence_interval:body.recurrence_unit==='week'?body.recurrence_interval*7:body.recurrence_interval*30,is_active:true,completed_at:null});
-            return demoTasks.at(-1);
-        }
-        if ((m=path.match(/^\/tasks\/(\d+)\/skip$/)) && method==='PUT') {
-            t = demoTasks.find(x => x.id===+m[1]); if(t) t.assigned_to_telegram_id=null; return t;
-        }
-        if ((m=path.match(/^\/tasks\/(\d+)$/)) && method==='PUT') {
-            t = demoTasks.find(x => x.id===+m[1]);
-            if (t) {
-                Object.assign(t, body);
-                if (body.completed_at) {
-                    const n = parseDate(t.due_date);
-                    if (t.recurrence_unit==='day') n.setDate(n.getDate()+t.recurrence_interval);
-                    else if (t.recurrence_unit==='week') n.setDate(n.getDate()+7*t.recurrence_interval);
-                    else n.setMonth(n.getMonth()+t.recurrence_interval);
-                    t.due_date = isoDate(n);
-                    if (t.auto_rotate && members.length) {
-                        const i = members.findIndex(x => +x.telegram_id===+t.assigned_to_telegram_id);
-                        t.assigned_to_telegram_id = members[(i+1+members.length)%members.length].telegram_id;
-                    }
-                }
-            }
-            return t || {ok:true};
-        }
-        if ((m=path.match(/^\/tasks\/(\d+)$/)) && method==='DELETE') {
-            demoTasks = demoTasks.filter(x => x.id!==+m[1]); return {ok:true};
-        }
-        if ((m=path.match(/^\/tasks\/group\/(\d+)\/rotate$/)) && method==='POST') {
-            const ids = demoMembers.map(x=>x.telegram_id); let i=0;
-            demoTasks.filter(x=>x.is_active).sort((a,b)=>a.id-b.id).forEach(t => t.assigned_to_telegram_id = ids.length ? ids[i++%ids.length] : null);
-            return {message:'Задачи распределены по очереди'};
-        }
-        if ((m=path.match(/^\/groups\/(\d+)$/)) && method==='DELETE') {
-            demoGroups = demoGroups.filter(x=>x.id!==+m[1]); demoMembers=[]; demoTasks=[]; return {ok:true};
-        }
-        throw Error('Действие не поддерживается в демо-режиме');
-    }
-
     const h = {};
     if (token) h.Authorization = 'Bearer ' + token;
     if (body !== undefined) h['Content-Type'] = 'application/json';
-    const r = await fetch(API + path, {method, headers:h, body: body===undefined ? undefined : JSON.stringify(body)});
-    let d = {};
-    try { d = await r.json(); } catch {}
-    if (!r.ok) throw Error(d.detail || `Ошибка ${r.status}`);
-    return d;
+    
+    try {
+        const r = await fetch(API + path, {method, headers:h, body: body===undefined ? undefined : JSON.stringify(body)});
+        let d = {};
+        try { d = await r.json(); } catch {}
+        if (!r.ok) throw Error(d.detail || `Ошибка ${r.status}`);
+        return d;
+    } catch (e) {
+        console.error("API Error:", e);
+        throw e;
+    }
 }
 
 async function login() {
-    if (DEMO) {
-        token = 'demo-token';
-        $('login-screen').classList.add('hidden');
-        $('main-screen').classList.remove('hidden');
-        await loadGroups();
-        toast('Демо-режим: изменения хранятся до обновления страницы');
-        return;
-    }
     if (!tg?.initData) {
         $('login-hint').textContent = 'Вход доступен только при открытии приложения внутри Telegram.';
         return toast('Откройте HomeTasks внутри Telegram');
@@ -127,16 +60,18 @@ async function login() {
 }
 
 async function loadGroups() {
-    const a = await api('GET','/groups/'), s = $('group-selector'), old = groupId;
-    s.innerHTML = '<option value="">Выберите группу</option>' + a.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-    if (a.length) {
-        const id = a.some(g => g.id===old) ? old : a[0].id;
-        s.value = id;
-        await selectGroup(id);
-    } else {
-        groupId = null;
-        $('workspace').classList.add('hidden');
-    }
+    try {
+        const a = await api('GET','/groups/'), s = $('group-selector'), old = groupId;
+        s.innerHTML = '<option value="">Выберите группу</option>' + a.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+        if (a.length) {
+            const id = a.some(g => g.id===old) ? old : a[0].id;
+            s.value = id;
+            await selectGroup(id);
+        } else {
+            groupId = null;
+            $('workspace').classList.add('hidden');
+        }
+    } catch(e) { toast("Не удалось загрузить группы: " + e.message); }
 }
 
 async function createGroup(e) {
@@ -172,8 +107,6 @@ async function selectGroup(id) {
     $('invite-code').classList.add('hidden');
     await refresh(false);
     timer = setInterval(() => refresh(false), 30000);
-        const index = await api('GET', '/groups/').then(gs => gs.findIndex(g => g.id == id) + 1);
-    document.querySelector('.section-title .number').textContent = String(index).padStart(2, '0');
 }
 
 async function refresh(show=true) {
@@ -227,6 +160,7 @@ function plural(n) {
 }
 
 function dueOn(t, date) {
+    if (!t.due_date) return false;
     const base = parseDate(t.due_date), diff = Math.round((date-base)/86400000);
     const unit = t.recurrence_unit || 'week', interval = Number(t.recurrence_interval || 1);
     if (diff < 0) return false;
@@ -288,16 +222,21 @@ function renderCalendar() {
         </button>`;
     }).join('');
 
-    const date = dates[selectedDay];
-    const items = tasks.filter(t => t.is_active!==false && dueOn(t,date));
-    let detail = $('day-detail');
+    // ИСПРАВЛЕНИЕ: Безопасная работа с day-detail
+    let detail = document.getElementById('day-detail');
     if (!detail) {
         detail = document.createElement('div');
         detail.id = 'day-detail';
         detail.className = 'day-detail';
-        $('calendar').after(detail);
+        const cal = document.getElementById('calendar');
+        if(cal) cal.after(detail);
     }
-    detail.innerHTML = `<b>${selectedDay===0?'Сегодня':date.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</b><br>${items.length ? items.map(t => `• ${esc(t.title)} — ${esc(memberName(t.assigned_to_telegram_id))}`).join('<br>') : 'На этот день задач нет. Можно немного отдохнуть ☕'}`;
+    
+    if (detail) {
+        const date = dates[selectedDay];
+        const items = tasks.filter(t => t.is_active!==false && dueOn(t,date));
+        detail.innerHTML = `<b>${selectedDay===0?'Сегодня':date.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</b><br>${items.length ? items.map(t => `• ${esc(t.title)} — ${esc(memberName(t.assigned_to_telegram_id))}`).join('<br>') : 'На этот день задач нет. Можно немного отдохнуть ☕'}`;
+    }
 }
 
 async function createTask(e) {
@@ -376,9 +315,5 @@ $('calendar').addEventListener('click', e => { const b = e.target.closest('[data
 $('task-unit').addEventListener('change', e => $('weekday-wrap').classList.toggle('hidden', e.target.value !== 'week'));
 $('task-due').value = isoDate(today());
 
-if (DEMO) {
-    $('login-hint').textContent = 'Демо-режим: интерфейс работает без сервера, данные учебные.';
-    $('login-button').innerHTML = 'Открыть демо <span>↗</span>';
-}
 if (tg) { tg.ready(); tg.expand?.(); tg.setHeaderColor?.('#f7f6f0'); tg.setBackgroundColor?.('#f7f6f0'); }
 })();
