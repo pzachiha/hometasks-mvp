@@ -1,4 +1,3 @@
-
 """repair missing task columns
 
 Revision ID: b93e7d21c450
@@ -35,7 +34,7 @@ def upgrade():
     op.execute("""
         ALTER TABLE tasks
         ADD COLUMN IF NOT EXISTS weekdays
-        JSON NOT NULL DEFAULT '[]'
+        JSON NOT NULL DEFAULT '[]'::json
     """)
 
     op.execute("""
@@ -46,5 +45,5 @@ def upgrade():
 
 
 def downgrade():
-    # Не удаляем столбцы с данными при откате.
+    # Сохраняем данные при откате.
     pass

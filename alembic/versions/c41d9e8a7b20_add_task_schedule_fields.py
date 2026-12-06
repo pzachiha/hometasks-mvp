@@ -16,60 +16,35 @@ depends_on = None
 
 def upgrade():
     bind = op.get_bind()
-    inspector = sa.inspect(bind)
 
-    columns = {
-        column["name"]
-        for column in inspector.get_columns("tasks")
-    }
+    if "tasks" not in sa.inspect(bind).get_table_names():
+        raise RuntimeError("Migration stopped: tasks table does not exist")
 
     additions = [
-        (
-            "due_date",
-            sa.Date(),
-            True,
-            None,
-        ),
-        (
-            "recurrence_unit",
-            sa.String(length=16),
-            False,
-            "'week'",
-        ),
-        (
-            "recurrence_interval",
-            sa.Integer(),
-            False,
-            "1",
-        ),
-        (
-            "weekdays",
-            sa.JSON(),
-            False,
-            "'[]'",
-        ),
-        (
-            "auto_rotate",
-            sa.Boolean(),
-            False,
-            "false",
-        ),
+        ("due_date", sa.Date(), True, None),
+        ("recurrence_unit", sa.String(length=16), False, sa.text("'week'")),
+        ("recurrence_interval", sa.Integer(), False, sa.text("1")),
+        ("weekdays", sa.JSON(), False, sa.text("'[]'::json")),
+        ("auto_rotate", sa.Boolean(), False, sa.text("false")),
     ]
 
     for name, column_type, nullable, default in additions:
-        if name not in columns:
+        current_columns = {
+            column["name"] for column in sa.inspect(bind).get_columns("tasks")
+        }
+
+        if name not in current_columns:
             op.add_column(
                 "tasks",
                 sa.Column(
                     name,
                     column_type,
                     nullable=nullable,
-                    server_default=(
-                        sa.text(default) if default else None
-                    ),
+                    server_default=default,
                 ),
             )
 
 
 def downgrade():
+    # Не удаляем столбцы, чтобы не потерять данные.
     pass

@@ -1,4 +1,3 @@
-
 """revert to single group_id
 
 Revision ID: 69c14cf3da6b
@@ -17,37 +16,70 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _columns(bind, table_name):
+    return {
+        column["name"]
+        for column in sa.inspect(bind).get_columns(table_name)
+    }
+
+
+def _telegram_id_is_unique(bind):
+    inspector = sa.inspect(bind)
+
+    for constraint in inspector.get_unique_constraints("users"):
+        if constraint.get("column_names") == ["telegram_id"]:
+            return True
+
+    for index in inspector.get_indexes("users"):
+        if (
+            index.get("unique")
+            and index.get("column_names") == ["telegram_id"]
+        ):
+            return True
+
+    return False
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
+    tables = set(inspector.get_table_names())
 
-    task_columns = {
-        col["name"] for col in inspector.get_columns("tasks")
-    }
+    if "tasks" not in tables or "users" not in tables:
+        raise RuntimeError(
+            "Migration stopped: tasks or users table does not exist"
+        )
 
-    user_columns = {
-        col["name"] for col in inspector.get_columns("users")
-    }
+    task_columns = _columns(bind, "tasks")
+    user_columns = _columns(bind, "users")
 
-    # 1. Убираем старые внешние ключи исполнителя.
-    for fk in inspector.get_foreign_keys("tasks"):
-        if (
-            "assigned_to" in (fk.get("constrained_columns") or [])
-            or "assigned_to_telegram_id"
-            in (fk.get("constrained_columns") or [])
-        ):
-            if fk.get("name"):
+    if "telegram_id" not in user_columns:
+        raise RuntimeError(
+            "Migration stopped: users.telegram_id is missing"
+        )
+
+    # Если есть только старая колонка — преобразуем её.
+    if (
+        "assigned_to" in task_columns
+        and "assigned_to_telegram_id" not in task_columns
+    ):
+        for fk in sa.inspect(bind).get_foreign_keys("tasks"):
+            if (
+                "assigned_to" in (fk.get("constrained_columns") or [])
+                and fk.get("name")
+            ):
                 op.drop_constraint(
                     fk["name"], "tasks", type_="foreignkey"
                 )
 
-    # 2. Преобразуем assigned_to (users.id)
-    # в assigned_to_telegram_id (users.telegram_id).
-    if "assigned_to" in task_columns:
-        bind.execute(sa.text("""
-            ALTER TABLE tasks
-            ALTER COLUMN assigned_to TYPE BIGINT
-        """))
+        # Расширяем тип, чтобы в него помещались Telegram ID.
+        op.alter_column(
+            "tasks",
+            "assigned_to",
+            existing_type=sa.Integer(),
+            type_=sa.BigInteger(),
+            existing_nullable=True,
+        )
 
         bind.execute(sa.text("""
             UPDATE tasks AS t
@@ -63,6 +95,21 @@ def upgrade() -> None:
             existing_type=sa.BigInteger(),
         )
 
+    # Если обе колонки уже есть — заполняем новую только там,
+    # где она ещё пустая. Старую колонку не удаляем.
+    elif (
+        "assigned_to" in task_columns
+        and "assigned_to_telegram_id" in task_columns
+    ):
+        bind.execute(sa.text("""
+            UPDATE tasks AS t
+            SET assigned_to_telegram_id = u.telegram_id
+            FROM users AS u
+            WHERE t.assigned_to_telegram_id IS NULL
+              AND t.assigned_to = u.id
+        """))
+
+    # Если нет ни одной колонки исполнителя — создаём новую.
     elif "assigned_to_telegram_id" not in task_columns:
         op.add_column(
             "tasks",
@@ -73,52 +120,52 @@ def upgrade() -> None:
             ),
         )
 
-    # 3. Проверяем уникальность telegram_id.
-    # Если ограничения нет, создаём его.
-    unique_constraints = {
-        c["name"]
-        for c in inspector.get_unique_constraints("users")
-    }
-
-    unique_indexes = {
-        i["name"]
-        for i in inspector.get_indexes("users")
-        if i.get("unique")
-    }
-
-    telegram_is_unique = any(
-        c.get("column_names") == ["telegram_id"]
-        for c in inspector.get_unique_constraints("users")
-    ) or any(
-        i.get("column_names") == ["telegram_id"]
-        for i in inspector.get_indexes("users")
-        if i.get("unique")
-    )
-
-    if not telegram_is_unique:
+    # Проверяем уникальность users.telegram_id.
+    if not _telegram_id_is_unique(bind):
         op.create_unique_constraint(
             "users_telegram_id_key",
             "users",
             ["telegram_id"],
         )
 
-    # 4. Создаём внешний ключ на telegram_id.
-    op.create_foreign_key(
-        "tasks_assigned_to_telegram_id_fkey",
-        "tasks",
-        "users",
-        ["assigned_to_telegram_id"],
-        ["telegram_id"],
+    # Проверяем, существует ли внешний ключ на Telegram ID.
+    task_fks = sa.inspect(bind).get_foreign_keys("tasks")
+
+    has_assignee_fk = any(
+        fk.get("constrained_columns") == ["assigned_to_telegram_id"]
+        and fk.get("referred_table") == "users"
+        and fk.get("referred_columns") == ["telegram_id"]
+        for fk in task_fks
     )
 
-    # 5. group_id в users должен существовать.
-    if "group_id" not in user_columns:
+    if not has_assignee_fk:
+        op.create_foreign_key(
+            "fk_tasks_assigned_to_telegram_id_users",
+            "tasks",
+            "users",
+            ["assigned_to_telegram_id"],
+            ["telegram_id"],
+        )
+
+    # Сохраняем users.group_id для совместимости со старой схемой.
+    if "group_id" not in _columns(bind, "users"):
         op.add_column(
             "users",
             sa.Column("group_id", sa.Integer(), nullable=True),
         )
+
+    user_fks = sa.inspect(bind).get_foreign_keys("users")
+
+    has_group_fk = any(
+        fk.get("constrained_columns") == ["group_id"]
+        and fk.get("referred_table") == "groups"
+        and fk.get("referred_columns") == ["id"]
+        for fk in user_fks
+    )
+
+    if not has_group_fk:
         op.create_foreign_key(
-            "users_group_id_fkey",
+            "fk_users_group_id_groups",
             "users",
             "groups",
             ["group_id"],
@@ -127,39 +174,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    bind = op.get_bind()
-
-    inspector = sa.inspect(bind)
-
-    # Убираем связь по telegram_id.
-    for fk in inspector.get_foreign_keys("tasks"):
-        if "assigned_to_telegram_id" in (
-            fk.get("constrained_columns") or []
-        ):
-            if fk.get("name"):
-                op.drop_constraint(
-                    fk["name"], "tasks", type_="foreignkey"
-                )
-
-    # Восстанавливаем старую связь по users.id.
-    bind.execute(sa.text("""
-        ALTER TABLE tasks
-        ADD COLUMN assigned_to INTEGER
-    """))
-
-    bind.execute(sa.text("""
-        UPDATE tasks AS t
-        SET assigned_to = u.id
-        FROM users AS u
-        WHERE t.assigned_to_telegram_id = u.telegram_id
-    """))
-
-    op.create_foreign_key(
-        "tasks_assigned_to_fkey",
-        "tasks",
-        "users",
-        ["assigned_to"],
-        ["id"],
-    )
-
-    op.drop_column("tasks", "assigned_to_telegram_id")
+    # Не откатываем структуру автоматически:
+    # это может повредить уже сохранённые назначения задач.
+    pass

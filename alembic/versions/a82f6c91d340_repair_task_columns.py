@@ -1,4 +1,3 @@
-
 """repair missing task schedule columns
 
 Revision ID: a82f6c91d340
@@ -17,85 +16,49 @@ depends_on = None
 
 def upgrade():
     bind = op.get_bind()
-    inspector = sa.inspect(bind)
 
-    tables = set(inspector.get_table_names())
-
-    if "tasks" not in tables:
+    if "tasks" not in sa.inspect(bind).get_table_names():
         raise RuntimeError(
             "Migration stopped: tasks table does not exist"
         )
 
-    columns = {
-        column["name"]
-        for column in inspector.get_columns("tasks")
-    }
-
-    # Добавляем только отсутствующие столбцы.
     additions = [
         ("due_date", sa.Date(), True, None),
-        (
-            "recurrence_unit",
-            sa.String(length=16),
-            False,
-            "'week'",
-        ),
-        (
-            "recurrence_interval",
-            sa.Integer(),
-            False,
-            "1",
-        ),
-        (
-            "weekdays",
-            sa.JSON(),
-            False,
-            "'[]'",
-        ),
-        (
-            "auto_rotate",
-            sa.Boolean(),
-            False,
-            "false",
-        ),
+        ("recurrence_unit", sa.String(length=16), False, sa.text("'week'")),
+        ("recurrence_interval", sa.Integer(), False, sa.text("1")),
+        ("weekdays", sa.JSON(), False, sa.text("'[]'::json")),
+        ("auto_rotate", sa.Boolean(), False, sa.text("false")),
     ]
 
     for name, column_type, nullable, default in additions:
-        if name not in columns:
+        current_columns = {
+            column["name"]
+            for column in sa.inspect(bind).get_columns("tasks")
+        }
+
+        if name not in current_columns:
             op.add_column(
                 "tasks",
                 sa.Column(
                     name,
                     column_type,
                     nullable=nullable,
-                    server_default=sa.text(default) if default else None,
+                    server_default=default,
                 ),
             )
 
-    # Проверяем, что модель может использовать новое поле исполнителя.
-    inspector = sa.inspect(bind)
-    columns = {
+    task_columns = {
         column["name"]
-        for column in inspector.get_columns("tasks")
+        for column in sa.inspect(bind).get_columns("tasks")
     }
 
-    if (
-        "assigned_to_telegram_id" not in columns
-        and "assigned_to" in columns
-    ):
+    if "assigned_to_telegram_id" not in task_columns:
         raise RuntimeError(
-            "Migration stopped: tasks still has assigned_to "
-            "instead of assigned_to_telegram_id. "
-            "No existing task data was changed."
-        )
-
-    if "assigned_to_telegram_id" not in columns:
-        raise RuntimeError(
-            "Migration stopped: assigned_to_telegram_id is missing. "
-            "No existing task data was changed."
+            "Migration stopped: tasks.assigned_to_telegram_id is missing. "
+            "Existing data was not deleted."
         )
 
 
 def downgrade():
-    # Не удаляем столбцы: в них могут появиться новые данные.
+    # Не удаляем столбцы, в которых могут находиться данные.
     pass
