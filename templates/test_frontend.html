@@ -202,13 +202,13 @@
                     <div id="weekday-wrap" class="weekday-wrap">
                         <span class="field-label" style="font-size:11px;color:var(--muted);font-weight:700;">В какие дни недели?</span>
                         <div class="weekdays">
-                            <label><input type="checkbox" value="1" checked><span>Пн</span></label>
-                            <label><input type="checkbox" value="2"><span>Вт</span></label>
-                            <label><input type="checkbox" value="3"><span>Ср</span></label>
-                            <label><input type="checkbox" value="4"><span>Чт</span></label>
-                            <label><input type="checkbox" value="5"><span>Пт</span></label>
-                            <label><input type="checkbox" value="6"><span>Сб</span></label>
-                            <label><input type="checkbox" value="0"><span>Вс</span></label>
+                            <label><input type="checkbox" value="0" checked><span>Пн</span></label>
+                            <label><input type="checkbox" value="1"><span>Вт</span></label>
+                            <label><input type="checkbox" value="2"><span>Ср</span></label>
+                            <label><input type="checkbox" value="3"><span>Чт</span></label>
+                            <label><input type="checkbox" value="4"><span>Пт</span></label>
+                            <label><input type="checkbox" value="5"><span>Сб</span></label>
+                            <label><input type="checkbox" value="6"><span>Вс</span></label>
                         </div>
                     </div>
                     <label class="toggle-line">
@@ -336,15 +336,42 @@ async function selectGroup(id) {
     timer = setInterval(() => refresh(false), 30000);
 }
 
-async function refresh(show=true) {
+
+async function refresh(show = true) {
     if (!groupId) return;
-    try {
-        const [m, t] = await Promise.all([api('GET',`/groups/${groupId}/members`), api('GET',`/tasks/group/${groupId}`)]);
-        members = m; tasks = t;
-        renderMembers(); renderTasks(); renderCalendar();
-        if (show) toast('Данные обновлены');
-    } catch(e) { if(show) toast(e.message); else console.error("Refresh error:", e); }
+
+    const results = await Promise.allSettled([
+        api('GET', `/groups/${groupId}/members`),
+        api('GET', `/tasks/group/${groupId}`)
+    ]);
+
+    const errors = [];
+
+    if (results[0].status === 'fulfilled') {
+        members = results[0].value;
+        renderMembers();
+    } else {
+        errors.push('Не удалось загрузить участников: ' + results[0].reason.message);
+    }
+
+    if (results[1].status === 'fulfilled') {
+        tasks = results[1].value;
+        renderTasks();
+    } else {
+        errors.push('Не удалось загрузить задачи: ' + results[1].reason.message);
+    }
+
+    // Календарь теперь отрисовывается независимо от ошибок
+    renderCalendar();
+
+    if (errors.length) {
+        console.error('Refresh errors:', errors);
+        toast(errors.join(' | '));
+    } else if (show) {
+        toast('Данные обновлены');
+    }
 }
+
 
 function renderMembers() {
     $('member-count').textContent = members.length;
@@ -397,7 +424,7 @@ function renderTasks() {
         const d = isDone(t);
         const unit = t.recurrence_unit || 'week';
         const freq = unit==='day'?'дн.':unit==='month'?'мес.':'нед.';
-        const days = (t.weekdays||[]).length && unit==='week' ? ' · '+t.weekdays.map(x=>['Вс','Пн','Вт','Ср','Чт','Пт','Сб'][x]).join(', ') : '';
+        const days = (t.weekdays||[]).length && unit==='week' ? ' · '+t.weekdays.map(x=>['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][x]).join(', ') : '';
         const date = t.due_date ? parseDate(t.due_date).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}) : 'без срока';
         return `<article class="task ${d?'done':''}">
             <button class="check" data-act="complete" data-id="${t.id}" title="Выполнить">${d?'✓':'○'}</button>
@@ -413,20 +440,51 @@ function renderTasks() {
     }).join('');
 }
 
+
 function dueOn(t, date) {
     if (!t.due_date) return false;
-    const base = parseDate(t.due_date), diff = Math.round((date-base)/86400000);
-    const unit = t.recurrence_unit || 'week', interval = Number(t.recurrence_interval || 1);
+
+    const base = parseDate(t.due_date);
+    const diff = Math.round((date - base) / 86400000);
+
+    const unit = t.recurrence_unit || 'week';
+    const interval = Number(t.recurrence_interval || 1);
+
     if (diff < 0) return false;
-    if (unit === 'day') return diff % interval === 0;
-    if (unit === 'week') {
-        const w = Array.isArray(t.weekdays) && t.weekdays.length ? t.weekdays : [base.getDay()];
-        return w.includes(date.getDay()) && Math.floor(diff/7) % interval === 0 && date >= base;
+
+    if (unit === 'day') {
+        return diff % interval === 0;
     }
-    const months = (date.getFullYear()-base.getFullYear())*12 + date.getMonth()-base.getMonth();
-    const lastDay = new Date(date.getFullYear(), date.getMonth()+1, 0).getDate();
-    return months >= 0 && months % interval === 0 && date.getDate() === Math.min(base.getDate(), lastDay);
+
+    // JavaScript: воскресенье = 0
+    // Python: понедельник = 0
+    const weekday = (date.getDay() + 6) % 7;
+    const baseWeekday = (base.getDay() + 6) % 7;
+
+    if (unit === 'week') {
+        const weekdays = Array.isArray(t.weekdays) && t.weekdays.length
+            ? t.weekdays
+            : [baseWeekday];
+
+        return weekdays.includes(weekday)
+            && Math.floor(diff / 7) % interval === 0;
+    }
+
+    const months =
+        (date.getFullYear() - base.getFullYear()) * 12
+        + date.getMonth() - base.getMonth();
+
+    const lastDay = new Date(
+        date.getFullYear(),
+        date.getMonth() + 1,
+        0
+    ).getDate();
+
+    return months >= 0
+        && months % interval === 0
+        && date.getDate() === Math.min(base.getDate(), lastDay);
 }
+
 
 function renderCalendar() {
     const start = today();

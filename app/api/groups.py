@@ -12,28 +12,44 @@ from sqlalchemy import update
 
 router = APIRouter(prefix="/groups", tags=["Groups"])
 
+
 @router.post("/", response_model=GroupResponse)
 async def create_group(
-    group_data: GroupCreate, 
+    group_data: GroupCreate,
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
+    # Сначала обязательно находим создателя
+    stmt_user = select(User).where(
+        User.telegram_id == current_user["telegram_id"]
+    )
+    result = await db.execute(stmt_user)
+    user = result.scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Пользователь не найден. Попробуйте перезапустить приложение."
+        )
+
     invite_code = f"HT-{random.randint(1000, 9999)}"
-    new_group = Group(name=group_data.name, invite_code=invite_code)
+
+    new_group = Group(
+        name=group_data.name,
+        invite_code=invite_code
+    )
+
     db.add(new_group)
-    await db.flush() 
-    
-    # Находим пользователя и привязываем к группе
-    stmt_user = select(User).where(User.telegram_id == current_user["telegram_id"])
-    res_user = await db.execute(stmt_user)
-    user = res_user.scalar_one_or_none()
-    
-    if user:
-        user.group_id = new_group.id
-    
+    await db.flush()
+
+    # Создатель автоматически становится участником
+    user.group_id = new_group.id
+
     await db.commit()
     await db.refresh(new_group)
+
     return new_group
+
 
 @router.get("/", response_model=List[GroupResponse])
 async def get_groups(
@@ -127,3 +143,42 @@ async def delete_group(
         
     await db.commit()
     return {"message": "Группа удалена"}
+
+
+@router.delete("/{group_id}/members/{user_id}")
+async def remove_group_member(
+    group_id: int,
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    # Проверяем, что текущий пользователь состоит в группе
+    stmt = select(User).where(
+        User.telegram_id == current_user["telegram_id"],
+        User.group_id == group_id
+    )
+    current = (await db.execute(stmt)).scalar_one_or_none()
+
+    if current is None:
+        raise HTTPException(status_code=403, detail="Нет доступа к группе")
+
+    target_stmt = select(User).where(
+        User.id == user_id,
+        User.group_id == group_id
+    )
+    target = (await db.execute(target_stmt)).scalar_one_or_none()
+
+    if target is None:
+        raise HTTPException(status_code=404, detail="Участник не найден")
+
+    if target.telegram_id == current.telegram_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Нельзя удалить самого себя"
+        )
+
+    target.group_id = None
+
+    await db.commit()
+
+    return {"message": "Участник удалён"}
