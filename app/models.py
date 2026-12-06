@@ -1,15 +1,7 @@
 # app/models.py
-from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Boolean, ForeignKey, Text, Table, Date, JSON
+from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Boolean, ForeignKey, Text, Date, JSON
 from sqlalchemy.sql import func
 from app.base import Base
-
-# Таблица связи "многие ко многим"
-group_members = Table(
-    'group_members',
-    Base.metadata,
-    Column('user_id', Integer, ForeignKey('users.id'), primary_key=True),
-    Column('group_id', Integer, ForeignKey('groups.id'), primary_key=True)
-)
 
 class Group(Base):
     __tablename__ = "groups"
@@ -21,18 +13,16 @@ class Group(Base):
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
-    telegram_id = Column(BigInteger, unique=True, nullable=False, index=True) # Уникален глобально
+    telegram_id = Column(BigInteger, unique=True, nullable=False, index=True)
     username = Column(String, nullable=True)
-    
-    # Связь с группами через промежуточную таблицу
-    groups = None # Можно добавить relationship позже, если понадобится
+    group_id = Column(Integer, ForeignKey("groups.id"), nullable=True) # ВЕРНУЛИ СТАРОЕ ПОЛЕ!
 
 class Task(Base):
     __tablename__ = "tasks"
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
-    frequency_days = Column(Integer, default=7)  # legacy compatibility
+    frequency_days = Column(Integer, default=7)
     due_date = Column(Date, nullable=True)
     recurrence_unit = Column(String(16), nullable=False, default="week")
     recurrence_interval = Column(Integer, nullable=False, default=1)

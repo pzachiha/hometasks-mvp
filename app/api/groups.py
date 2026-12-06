@@ -2,12 +2,13 @@
 import random
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, insert, delete
+from sqlalchemy import select
 from typing import List
 from app.database import get_db
-from app.models import Group, User, group_members
+from app.models import Group, User
 from app.schemas import GroupCreate, GroupResponse, UserInGroup, MemberAdd
 from app.auth import get_current_user
+from sqlalchemy import update
 
 router = APIRouter(prefix="/groups", tags=["Groups"])
 
@@ -22,16 +23,14 @@ async def create_group(
     db.add(new_group)
     await db.flush() 
     
-    # Находим ID пользователя
-    stmt_user = select(User.id).where(User.telegram_id == current_user["telegram_id"])
+    # Находим пользователя и привязываем к группе
+    stmt_user = select(User).where(User.telegram_id == current_user["telegram_id"])
     res_user = await db.execute(stmt_user)
-    user_id = res_user.scalar_one_or_none()
+    user = res_user.scalar_one_or_none()
     
-    if not user_id:
-        raise HTTPException(status_code=404, detail="Пользователь не найден")
-
-    # Добавляем связь MANY-TO-MANY
-    await db.execute(insert(group_members).values(user_id=user_id, group_id=new_group.id))
+    if user:
+        user.group_id = new_group.id
+    
     await db.commit()
     await db.refresh(new_group)
     return new_group
@@ -41,21 +40,14 @@ async def get_groups(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Получает список групп, где пользователь является участником."""
-    # Ищем ID пользователя
-    stmt_uid = select(User.id).where(User.telegram_id == current_user["telegram_id"])
+    stmt_uid = select(User.id, User.group_id).where(User.telegram_id == current_user["telegram_id"])
     uid_res = await db.execute(stmt_uid)
-    user_id = uid_res.scalar_one_or_none()
+    user_row = uid_res.first()
     
-    if not user_id:
+    if not user_row or not user_row.group_id:
         return []
 
-    # Ищем группы через связующую таблицу
-    stmt = (
-        select(Group)
-        .join(group_members, Group.id == group_members.c.group_id)
-        .where(group_members.c.user_id == user_id)
-    )
+    stmt = select(Group).where(Group.id == user_row.group_id)
     result = await db.execute(stmt)
     return result.scalars().all()
 
@@ -65,41 +57,28 @@ async def add_member(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Безопасное добавление участника (работает даже если пользователь уже есть)."""
-    
-    # 1. Проверяем, что текущий юзер имеет доступ к группе
-    stmt_check = select(group_members.c.user_id).where(
-        group_members.c.group_id == member_data.group_id,
-        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
+    # Проверяем доступ текущего юзера
+    stmt_check = select(User).where(
+        User.telegram_id == current_user["telegram_id"],
+        User.group_id == member_data.group_id
     )
     if not (await db.execute(stmt_check)).scalar_one_or_none():
         raise HTTPException(status_code=403, detail="Нет доступа к группе")
 
-    # 2. Ищем пользователя по имени (регистронезависимо)
+    # Ищем или создаем участника
     stmt_find = select(User).where(User.username.ilike(member_data.user_name))
     res_find = await db.execute(stmt_find)
     target_user = res_find.scalar_one_or_none()
 
-    # 3. Если не нашли - создаем нового "виртуального" пользователя
     if not target_user:
-        import time, random
+        import time
         fake_tid = abs(hash(member_data.user_name + str(member_data.group_id) + str(time.time())))
-        target_user = User(telegram_id=fake_tid, username=member_data.user_name)
+        target_user = User(telegram_id=fake_tid, username=member_data.user_name, group_id=member_data.group_id)
         db.add(target_user)
-        await db.flush()  # Получаем ID до коммита
-
-    # 4. Добавляем связь MANY-TO-MANY (с защитой от дублей)
-    try:
-        await db.execute(insert(group_members).values(
-            user_id=target_user.id, 
-            group_id=member_data.group_id
-        ))
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        # Если связь уже есть - это нормально, просто возвращаем пользователя
-        pass
-
+    else:
+        target_user.group_id = member_data.group_id
+        
+    await db.commit()
     await db.refresh(target_user)
     return target_user
 
@@ -109,79 +88,42 @@ async def get_group_members(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    stmt_check = select(group_members.c.user_id).where(
-        group_members.c.group_id == group_id,
-        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
+    # Простая проверка доступа
+    stmt_check = select(User).where(
+        User.telegram_id == current_user["telegram_id"],
+        User.group_id == group_id
     )
     if not (await db.execute(stmt_check)).scalar_one_or_none():
         raise HTTPException(status_code=403, detail="Нет доступа")
         
-    stmt_members = (
-        select(User)
-        .join(group_members, User.id == group_members.c.user_id)
-        .where(group_members.c.group_id == group_id)
-    )
+    # Получаем всех участников группы
+    stmt_members = select(User).where(User.group_id == group_id)
     result = await db.execute(stmt_members)
     return result.scalars().all()
 
-    # app/api/groups.py
 @router.delete("/{group_id}")
 async def delete_group(
     group_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Удаляет группу и все связи участников."""
-    # Проверяем доступ
-    stmt_check = select(group_members.c.user_id).where(
-        group_members.c.group_id == group_id,
-        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
+    stmt_check = select(User).where(
+        User.telegram_id == current_user["telegram_id"],
+        User.group_id == group_id
     )
     if not (await db.execute(stmt_check)).scalar_one_or_none():
         raise HTTPException(status_code=403, detail="Нет доступа")
 
-    # Удаляем связи участников
-    await db.execute(delete(group_members).where(group_members.c.group_id == group_id))
+    # Сбрасываем group_id у всех участников вместо удаления пользователей
+    await db.execute(
+        update(User).where(User.group_id == group_id).values(group_id=None)
+    )
     
-    # Удаляем саму группу
     stmt_group = select(Group).where(Group.id == group_id)
     res = await db.execute(stmt_group)
     group = res.scalar_one_or_none()
-    if not group:
-        raise HTTPException(status_code=404, detail="Группа не найдена")
+    if group:
+        await db.delete(group)
         
-    await db.delete(group)
     await db.commit()
-    
     return {"message": "Группа удалена"}
-
-# app/api/groups.py
-@router.delete("/{group_id}/members/{user_id}")
-async def remove_member(
-    group_id: int,
-    user_id: int,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """Удаляет участника из группы."""
-    # Проверяем права: только создатель или админ может удалять (для MVP - любой участник)
-    stmt_check = select(group_members.c.user_id).where(
-        group_members.c.group_id == group_id,
-        group_members.c.user_id == (select(User.id).where(User.telegram_id == current_user["telegram_id"]))
-    )
-    if not (await db.execute(stmt_check)).scalar_one_or_none():
-        raise HTTPException(status_code=403, detail="Нет доступа")
-
-    # Удаляем связь
-    result = await db.execute(
-        delete(group_members).where(
-            group_members.c.group_id == group_id,
-            group_members.c.user_id == user_id
-        )
-    )
-    
-    if result.rowcount == 0:
-        raise HTTPException(status_code=404, detail="Участник не найден в группе")
-        
-    await db.commit()
-    return {"message": "Участник удален"}
