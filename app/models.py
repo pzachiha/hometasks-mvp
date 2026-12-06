@@ -1,5 +1,5 @@
 # app/models.py
-from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Boolean, ForeignKey, Text, Table
+from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Boolean, ForeignKey, Text, Table, Date, JSON
 from sqlalchemy.sql import func
 from app.base import Base
 
@@ -32,7 +32,12 @@ class Task(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
     description = Column(Text, nullable=True)
-    frequency_days = Column(Integer, default=7)
+    frequency_days = Column(Integer, default=7)  # legacy compatibility
+    due_date = Column(Date, nullable=True)
+    recurrence_unit = Column(String(16), nullable=False, default="week")
+    recurrence_interval = Column(Integer, nullable=False, default=1)
+    weekdays = Column(JSON, nullable=False, default=list)
+    auto_rotate = Column(Boolean, nullable=False, default=False)
     assigned_to_telegram_id = Column(BigInteger, ForeignKey("users.telegram_id"), nullable=True)
     group_id = Column(Integer, ForeignKey("groups.id"), nullable=False)
     is_active = Column(Boolean, default=True)

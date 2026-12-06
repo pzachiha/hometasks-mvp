@@ -1,438 +1,169 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>HomeTasks Split</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#f7f5ef">
+    <title>HomeTasks — уютный порядок</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        :root {
-            --bg-color: var(--tg-theme-bg-color, #ffffff);
-            --text-color: var(--tg-theme-text-color, #000000);
-            --button-color: var(--tg-theme-button-color, #3390ec);
-            --button-text: var(--tg-theme-button-text-color, #ffffff);
-            --secondary-bg: var(--tg-theme-secondary-bg-color, #f1f1f1);
-            --hint-color: var(--tg-theme-hint-color, #999999);
-            --danger-color: #ff3b30;
-            --success-color: #34c759;
-        }
-        
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-        body { 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background: var(--bg-color); 
-            color: var(--text-color);
-            padding: 16px;
-            padding-bottom: 40px;
-            min-height: 100vh;
-        }
-        
-        h1 { font-size: 22px; font-weight: 700; margin-bottom: 16px; text-align: center; }
-        h2 { font-size: 17px; font-weight: 600; margin: 24px 0 10px; display: flex; align-items: center; gap: 6px; }
-        
-        .card { 
-            background: var(--secondary-bg); 
-            border-radius: 14px; 
-            padding: 14px; 
-            margin-bottom: 12px; 
-            transition: transform 0.1s;
-        }
-        
-        input, select { 
-            width: 100%; 
-            padding: 12px 14px; 
-            border-radius: 10px; 
-            border: 1px solid rgba(128,128,128,0.2);
-            background: var(--bg-color);
-            color: var(--text-color);
-            font-size: 16px;
-            margin-bottom: 8px;
-            outline: none;
-        }
-        input:focus, select:focus { border-color: var(--button-color); }
-        
-        button { 
-            width: 100%; 
-            padding: 14px; 
-            border: none; 
-            border-radius: 10px; 
-            background: var(--button-color); 
-            color: var(--button-text); 
-            font-size: 16px; 
-            font-weight: 600;
-            cursor: pointer;
-            transition: opacity 0.2s, transform 0.1s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-        }
-        button:active { opacity: 0.8; transform: scale(0.98); }
-        button.secondary { background: transparent; color: var(--button-color); border: 1px solid var(--button-color); }
-        button.danger { background: var(--danger-color); color: white; }
-        button.success { background: var(--success-color); color: white; }
-        button.small { width: auto; padding: 8px 12px; font-size: 14px; min-width: 44px; }
-        button.icon-btn { padding: 10px; }
-        
-        .member-item { 
-            display: flex; justify-content: space-between; align-items: center; 
-            padding: 10px 0; border-bottom: 1px solid rgba(128,128,128,0.1);
-        }
-        .member-item:last-child { border-bottom: none; }
-        
-        .task-card { 
-            background: var(--secondary-bg); border-radius: 14px; padding: 14px; margin-bottom: 10px;
-        }
-        .task-title { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
-        .task-meta { font-size: 13px; color: var(--hint-color); margin-bottom: 10px; }
-        .task-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-        .task-actions button { flex: 1; min-width: 80px; }
-        
-        .empty { text-align: center; color: var(--hint-color); padding: 30px 20px; font-size: 14px; line-height: 1.5; }
-        .hidden { display: none !important; }
-        
-        .toast {
-            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
-            background: rgba(30,30,30,0.9); color: white; padding: 12px 24px;
-            border-radius: 24px; font-size: 14px; z-index: 1000;
-            opacity: 0; transition: all 0.3s ease; pointer-events: none;
-            white-space: nowrap; backdrop-filter: blur(10px);
-        }
-        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-        
-        .row { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
-        .row > * { margin: 0; }
-        .flex-1 { flex: 1; }
-        
-        .badge { 
-            display: inline-block; padding: 2px 8px; border-radius: 10px; 
-            font-size: 12px; font-weight: 600; background: var(--button-color); color: white;
-        }
-    </style>
+    <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-    <!-- ЭКРАН АВТОРИЗАЦИИ -->
-    <div id="login-screen">
-        <h1>🏠 HomeTasks Split</h1>
-        <div class="card" style="text-align:center; padding: 30px 20px;">
-            <p style="margin-bottom:20px; color:var(--hint-color); line-height:1.5;">
-                Автоматическое распределение<br>бытовых задач в группе
-            </p>
-            <button onclick="login()" style="padding: 16px;">Войти через Telegram</button>
-        </div>
-    </div>
+<div class="shell">
+    <header class="top">
+        <a class="brand">
+            <span class="logo">⌂</span>
+            <span><b>home<span>tasks</span></b><small>Домашние дела без лишней суеты</small></span>
+        </a>
+        <span class="pill">✿ вместе уютнее</span>
+    </header>
 
-    <!-- ОСНОВНОЙ ЭКРАН -->
-    <div id="main-screen" class="hidden">
-        <h1>🏠 HomeTasks</h1>
-        
-        <!-- УПРАВЛЕНИЕ ГРУППАМИ -->
-        <div class="card">
-            <select id="group-selector" onchange="selectGroup(this.value)">
-                <option value="">— Выберите группу —</option>
-            </select>
-            <div class="row">
-                <input type="text" id="new-group-name" placeholder="Название новой группы" class="flex-1">
-                <button class="small" onclick="createGroup()">+</button>
-                <button class="danger small icon-btn" onclick="deleteCurrentGroup()" title="Удалить группу">🗑</button>
+    <section id="login-screen" class="welcome">
+        <div class="art">
+            <div class="sun">☼</div>
+            <div class="house">⌂</div>
+            <span class="plant">❋</span>
+            <span class="sparkle">✦</span>
+        </div>
+        <div class="welcome-copy">
+            <small class="eyebrow">ВАШ ДОМ · ВАША КОМАНДА</small>
+            <h1>Порядок дома —<br><em>общее дело.</em></h1>
+            <p>Планируйте домашние дела, выбирайте дни, следите за очередью и радуйтесь маленьким победам.</p>
+            <button id="login-button" class="primary wide">Войти через Telegram ↗</button>
+            <small id="login-hint" class="hint">Откройте приложение внутри Telegram, чтобы войти.</small>
+        </div>
+    </section>
+
+    <main id="main-screen" class="hidden">
+        <div class="intro">
+            <div>
+                <small class="eyebrow">ВАШЕ ПРОСТРАНСТВО</small>
+                <h1>Всё по <em>полочкам.</em></h1>
+                <p>Маленькие дела — большой уют.</p>
             </div>
+            <div class="flower">✿</div>
         </div>
 
-        <!-- СПИСОК УЧАСТНИКОВ -->
-        <div id="members-section" class="hidden">
-            <h2>👥 Участники <span id="member-count" class="badge">0</span></h2>
-            <div class="card">
-                <div class="row">
-                    <input type="text" id="new-member-name" placeholder="Имя или @username" class="flex-1">
-                    <button class="small" onclick="addMember()">Добавить</button>
-                </div>
-                <div id="members-list" style="margin-top: 8px;"></div>
+        <section class="panel">
+            <div class="section-title">
+                <div><small class="eyebrow">КОМАНДА</small><h2>Моя группа</h2></div>
+                <span class="number">01</span>
             </div>
-        </div>
-
-        <!-- СПИСОК ЗАДАЧ -->
-        <div id="tasks-section" class="hidden">
-            <h2>📋 Задачи</h2>
-            <div class="card">
-                <input type="text" id="new-task-title" placeholder="Что нужно сделать?">
-                <select id="task-assignee">
-                    <option value="">Без исполнителя</option>
-                </select>
-                <div class="row">
-                    <button onclick="createTask()" class="flex-1">Создать задачу</button>
-                    <button class="secondary small icon-btn" onclick="rotateTasks()" title="Случайная ротация">🎲</button>
-                    <button class="small icon-btn" onclick="refreshData()" title="Обновить данные" style="background: var(--secondary-bg); color: var(--text-color); border: 1px solid rgba(128,128,128,0.2);">↻</button>
-                </div>
+            <div class="group-row">
+                <label class="field grow">Текущая группа
+                    <select id="group-selector"><option value="">Выберите группу</option></select>
+                </label>
+                <button id="delete-group-button" class="icon-btn danger" title="Удалить группу">⌫</button>
             </div>
-            <div id="tasks-list"></div>
-        </div>
-    </div>
+            <form id="create-group-form" class="inline">
+                <input id="new-group-name" maxlength="80" placeholder="Например, Наша квартира">
+                <button class="primary">Создать группу ＋</button>
+            </form>
+            <div id="invite-code" class="invite hidden"></div>
+        </section>
 
-    <!-- УВЕДОМЛЕНИЯ -->
-    <div id="toast" class="toast"></div>
+        <div id="workspace" class="hidden">
+            <div class="stats">
+                <article><small>АКТИВНЫХ ДЕЛ</small><strong id="total-count">0</strong><span>в этой группе</span></article>
+                <article class="mint"><small>ВЫПОЛНЕНО</small><strong id="done-count">0</strong><span>можно выдохнуть</span></article>
+                <article class="lilac"><small>УЧАСТНИКОВ</small><strong id="people-count">0</strong><span>одна команда</span></article>
+            </div>
 
-<script>
-// === КОНФИГУРАЦИЯ ===
-const API = 'https://hometasks-mvp.onrender.com/api/v1';
-let token = null;
-let currentGroupId = null;
-let members = [];
-let refreshInterval = null;
-const tg = window.Telegram.WebApp;
-
-// === ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ===
-function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), 2500);
-}
-
-async function api(method, path, body = null) {
-    const opts = {
-        method,
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
-    };
-    if (body) opts.body = JSON.stringify(body);
-    
-    const res = await fetch(`${API}${path}`, opts);
-    const text = await res.text();
-    
-    let data;
-    try { data = JSON.parse(text); } 
-    catch (e) { throw new Error(`Сервер вернул ошибку: ${text.substring(0, 150)}`); }
-    
-    if (!res.ok) throw new Error(data.detail || `Ошибка ${res.status}: ${text.substring(0, 150)}`);
-    return data;
-}
-
-// === АВТОРИЗАЦИЯ ===
-async function login() {
-    try {
-        const formData = new URLSearchParams();
-        formData.append('init_data', tg.initData);
-        const res = await fetch(`${API}/auth/login`, { method: 'POST', body: formData });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail);
-        
-        token = data.access_token;
-        document.getElementById('login-screen').classList.add('hidden');
-        document.getElementById('main-screen').classList.remove('hidden');
-        tg.expand();
-        await loadGroups();
-        showToast('Добро пожаловать! 👋');
-    } catch (e) { showToast('Ошибка входа: ' + e.message); }
-}
-
-// === ГРУППЫ ===
-async function loadGroups() {
-    try {
-        const groups = await api('GET', '/groups/');
-        const sel = document.getElementById('group-selector');
-        const currentVal = sel.value;
-        sel.innerHTML = '<option value="">— Выберите группу —</option>';
-        groups.forEach(g => {
-            sel.innerHTML += `<option value="${g.id}">${g.name}</option>`;
-        });
-        if (currentVal && groups.some(g => g.id == currentVal)) sel.value = currentVal;
-    } catch(e) { console.error('Load groups error:', e); }
-}
-
-async function createGroup() {
-    const name = document.getElementById('new-group-name').value.trim();
-    if (!name) return showToast('Введите название группы');
-    try {
-        const g = await api('POST', '/groups/', { name });
-        document.getElementById('new-group-name').value = '';
-        await loadGroups();
-        document.getElementById('group-selector').value = g.id;
-        selectGroup(g.id);
-        showToast(`Группа "${g.name}" создана! 🎉`);
-    } catch(e) { showToast(e.message); }
-}
-
-async function deleteCurrentGroup() {
-    if (!currentGroupId) return showToast('Выберите группу');
-    if (!confirm('Удалить группу навсегда? Все задачи и участники будут потеряны.')) return;
-    try {
-        await api('DELETE', `/groups/${currentGroupId}`);
-        showToast('Группа удалена');
-        currentGroupId = null;
-        document.getElementById('group-selector').value = "";
-        selectGroup("");
-        await loadGroups();
-    } catch(e) { showToast(e.message); }
-}
-
-function selectGroup(id) {
-    if (refreshInterval) clearInterval(refreshInterval);
-    
-    if (!id) {
-        currentGroupId = null;
-        document.getElementById('members-section').classList.add('hidden');
-        document.getElementById('tasks-section').classList.add('hidden');
-        return;
-    }
-    currentGroupId = parseInt(id);
-    document.getElementById('members-section').classList.remove('hidden');
-    document.getElementById('tasks-section').classList.remove('hidden');
-    
-    loadMembers();
-    loadTasks();
-    
-    // Автообновление каждые 30 секунд
-    refreshInterval = setInterval(() => {
-        if (currentGroupId) {
-            loadMembers().catch(console.error);
-            loadTasks().catch(console.error);
-        }
-    }, 30000);
-}
-
-async function refreshData() {
-    if (!currentGroupId) return;
-    showToast('Обновление... ↻');
-    await Promise.all([loadMembers(), loadTasks()]);
-    showToast('Данные обновлены ✓');
-}
-
-// === УЧАСТНИКИ ===
-async function loadMembers() {
-    try {
-        members = await api('GET', `/groups/${currentGroupId}/members`);
-        document.getElementById('member-count').textContent = members.length;
-        const list = document.getElementById('members-list');
-        
-        if (members.length === 0) {
-            list.innerHTML = '<div class="empty">Пока никого нет.<br>Добавьте первого участника!</div>';
-        } else {
-            list.innerHTML = members.map(m => 
-                `<div class="member-item">
-                    <span>${m.username || 'Пользователь #' + m.telegram_id}</span>
-                    <button class="danger small" onclick="removeMember(${m.id})">×</button>
-                </div>`
-            ).join('');
-        }
-        
-        // Обновляем селект исполнителей
-        const sel = document.getElementById('task-assignee');
-        const currentAssignee = sel.value;
-        sel.innerHTML = '<option value="">Без исполнителя</option>';
-        members.forEach(m => {
-            sel.innerHTML += `<option value="${m.telegram_id}">${m.username || m.telegram_id}</option>`;
-        });
-        if (currentAssignee && members.some(m => m.telegram_id == currentAssignee)) {
-            sel.value = currentAssignee;
-        }
-    } catch(e) { console.error('Load members error:', e); }
-}
-
-async function addMember() {
-    const name = document.getElementById('new-member-name').value.trim();
-    if (!name) return showToast('Введите имя или username');
-    try {
-        const res = await api('POST', '/groups/members/', { group_id: currentGroupId, user_name: name });
-        document.getElementById('new-member-name').value = '';
-        await loadMembers();
-        showToast(`${res.username || 'Участник'} добавлен ✓`);
-    } catch(e) { showToast(e.message); }
-}
-
-async function removeMember(userId) {
-    if (!confirm('Удалить этого участника из группы?')) return;
-    try {
-        await api('DELETE', `/groups/${currentGroupId}/members/${userId}`);
-        await loadMembers();
-        showToast('Участник удален');
-    } catch(e) { showToast(e.message); }
-}
-
-// === ЗАДАЧИ ===
-async function loadTasks() {
-    try {
-        const tasks = await api('GET', `/tasks/group/${currentGroupId}`);
-        const list = document.getElementById('tasks-list');
-        
-        if (!tasks || tasks.length === 0) {
-            list.innerHTML = '<div class="empty">Нет активных задач.<br>Создайте первую задачу выше! ☝️</div>';
-            return;
-        }
-        
-        const memberMap = {};
-        members.forEach(m => memberMap[m.telegram_id] = m.username || m.telegram_id);
-        
-        list.innerHTML = tasks.map(t => {
-            const isDone = !!t.completed_at;
-            const assigneeName = t.assigned_to_telegram_id ? (memberMap[t.assigned_to_telegram_id] || 'Неизвестно') : 'Не назначено';
-            
-            return `
-            <div class="task-card" style="${isDone ? 'opacity:0.6;' : ''}">
-                <div class="task-title">${isDone ? '✅ ' : ''}${t.title}</div>
-                <div class="task-meta">👤 ${assigneeName} • Каждые ${t.frequency_days} дн.${isDone ? ' • Выполнено' : ''}</div>
-                <div class="task-actions">
-                    ${!isDone ? `<button class="small success" onclick="completeTask(${t.id})">✓ Выполнить</button>` : ''}
-                    <button class="secondary small" onclick="skipTask(${t.id})">⏭ Пропустить</button>
-                    <button class="danger small" onclick="deleteTask(${t.id})">🗑</button>
+            <section class="panel calendar-panel">
+                <div class="section-title">
+                    <div><small class="eyebrow">НЕБОЛЬШОЙ ПЛАН</small><h2>Календарь недели</h2></div>
+                    <span class="calendar-icon">▦</span>
                 </div>
-            </div>`;
-        }).join('');
-    } catch(e) { console.error('Load tasks error:', e); }
-}
+                <div class="calendar-head">
+                    <span id="week-label">Ближайшие 7 дней</span>
+                    <span class="legend"><i></i> запланировано</span>
+                </div>
+                <div id="calendar" class="calendar"></div>
+                <p class="calendar-note">Нажмите на день, чтобы увидеть дела. Повторяющиеся задачи появятся в календаре автоматически.</p>
+            </section>
 
-async function createTask() {
-    const title = document.getElementById('new-task-title').value.trim();
-    const assigneeVal = document.getElementById('task-assignee').value;
-    if (!title) return showToast('Введите название задачи');
-    
-    try {
-        const body = { title, frequency_days: 7 };
-        if (assigneeVal) body.assigned_to_telegram_id = parseInt(assigneeVal);
-        
-        await api('POST', `/tasks/group/${currentGroupId}`, body);
-        document.getElementById('new-task-title').value = '';
-        document.getElementById('task-assignee').value = '';
-        await loadTasks();
-        showToast('Задача создана! 📝');
-    } catch(e) { showToast(e.message); }
-}
+            <section class="panel">
+                <div class="section-title">
+                    <div><small class="eyebrow">ПЛАН НА ДОМ</small><h2>Задачи</h2></div>
+                    <button id="refresh-button" class="icon-btn">↻</button>
+                </div>
+                <form id="create-task-form" class="task-form">
+                    <label class="field">Что нужно сделать?
+                        <input id="new-task-title" maxlength="160" placeholder="Например, вынести мусор" required>
+                    </label>
+                    <div class="form-grid">
+                        <label class="field">Кто выполняет?
+                            <select id="task-assignee"><option value="">Не назначать пока</option></select>
+                        </label>
+                        <label class="field">Первый срок
+                            <input id="task-due" type="date">
+                        </label>
+                    </div>
+                    <div class="form-grid recurrence">
+                        <label class="field">Повторять
+                            <select id="task-unit">
+                                <option value="week">Каждую неделю</option>
+                                <option value="day">Каждый день</option>
+                                <option value="month">Каждый месяц</option>
+                            </select>
+                        </label>
+                        <label class="field">Периодичность
+                            <select id="task-interval">
+                                <option value="1">Каждый период</option>
+                                <option value="2">Раз в 2 периода</option>
+                                <option value="3">Раз в 3 периода</option>
+                                <option value="4">Раз в 4 периода</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div id="weekday-wrap" class="weekday-wrap">
+                        <span class="field-label">В какие дни недели?</span>
+                        <div class="weekdays">
+                            <label><input type="checkbox" value="1" checked><span>Пн</span></label>
+                            <label><input type="checkbox" value="2"><span>Вт</span></label>
+                            <label><input type="checkbox" value="3"><span>Ср</span></label>
+                            <label><input type="checkbox" value="4"><span>Чт</span></label>
+                            <label><input type="checkbox" value="5"><span>Пт</span></label>
+                            <label><input type="checkbox" value="6"><span>Сб</span></label>
+                            <label><input type="checkbox" value="0"><span>Вс</span></label>
+                        </div>
+                    </div>
+                    <label class="toggle-line">
+                        <input id="task-auto-rotate" type="checkbox">
+                        <span class="toggle-ui"></span>
+                        <span><b>Чередовать исполнителей</b><small>При каждом новом выполнении задача перейдёт следующему участнику</small></span>
+                    </label>
+                    <button class="primary add-task">Добавить задачу ＋</button>
+                </form>
+                <div class="toolbar">
+                    <span id="task-caption">Ваш список дел</span>
+                    <button id="rotate-button" class="soft">⤨ Автоматически распределить</button>
+                </div>
+                <p class="rotate-hint">Кнопка распределит текущие задачи по участникам по очереди. Повторное нажатие сдвинет очередь дальше.</p>
+                <div id="tasks-list" class="list"><div class="empty">Загрузка задач…</div></div>
+            </section>
 
-async function completeTask(id) {
-    try {
-        const now = new Date().toISOString();
-        await api('PUT', `/tasks/${id}`, { completed_at: now });
-        await loadTasks();
-        showToast('Задача выполнена! 🎉');
-    } catch(e) { showToast('Ошибка: ' + e.message); }
-}
+            <section class="panel">
+                <div class="section-title">
+                    <div><small class="eyebrow">НЕ ОДИН НА ОДИН С БЫТОМ</small><h2>Участники <span id="member-count" class="count">0</span></h2></div>
+                    <span class="people">♧</span>
+                </div>
+                <form id="add-member-form" class="inline">
+                    <input id="new-member-name" maxlength="64" placeholder="Имя или @username" required>
+                    <button class="secondary">Добавить</button>
+                </form>
+                <div id="members-list" class="members"></div>
+                <small class="hint">Участника можно добавить по имени или Telegram username.</small>
+            </section>
+        </div>
+    </main>
 
-async function skipTask(id) {
-    try {
-        await api('PUT', `/tasks/${id}/skip`);
-        await loadTasks();
-        showToast('Задача пропущена ⏭');
-    } catch(e) { showToast(e.message); }
-}
-
-async function deleteTask(id) {
-    if (!confirm('Удалить эту задачу?')) return;
-    try {
-        await api('DELETE', `/tasks/${id}`);
-        await loadTasks();
-        showToast('Задача удалена');
-    } catch(e) { showToast(e.message); }
-}
-
-async function rotateTasks() {
-    if (!confirm('Случайно перераспределить все задачи между участниками?')) return;
-    try {
-        const res = await api('POST', `/tasks/group/${currentGroupId}/rotate`);
-        await loadTasks();
-        showToast(res.message || 'Ротация выполнена 🎲');
-    } catch(e) { showToast(e.message); }
-}
-
-// Инициализация
-tg.ready();
-</script>
+    <footer>
+        <span>HomeTasks Split</span>
+        <span>Больше порядка · меньше рутины</span>
+    </footer>
+</div>
+<div id="toast" class="toast"></div>
+<script src="/static/app.js" defer></script>
 </body>
 </html>

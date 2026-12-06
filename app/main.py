@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from app.base import Base
 from app.database import engine
 from app.scheduler import start_scheduler, stop_scheduler
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     stop_scheduler()
 
 app = FastAPI(title="HomeTasks Split MVP", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Разрешаем CORS для всех источников (важно для Telegram WebApp!)
 app.add_middleware(
