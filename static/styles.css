@@ -43,8 +43,20 @@ h2 { font: 900 22px Nunito; letter-spacing: -.5px; margin: 3px 0; }
 .eyebrow { font-size: 9px; letter-spacing: 1.55px; font-weight: 800; color: #91a08e; }
 
 .welcome { display: grid; grid-template-columns: .85fr 1.15fr; background: var(--cream); border: 1px solid #e8e7dc; border-radius: 27px; overflow: hidden; box-shadow: 0 14px 38px #4e5e4510; min-height: 370px; }
-.art { background: linear-gradient(145deg, #e9efe2, #f4e5d7); display: grid; place-items: center; position: relative; overflow: hidden; }
-.house { width: 128px; height: 100px; border-radius: 16px; background: #fffefa; display: grid; place-items: center; color: #719477; font-size: 92px; box-shadow: 0 16px 27px #506f4c20; z-index: 1; }
+.art { 
+    background: linear-gradient(145deg, #e9efe2, #f4e5d7); 
+    display: grid; 
+    place-items: center; /* Это гарантирует идеальный центр */
+    position: relative; 
+    overflow: hidden; 
+}
+.house { 
+    width: 128px; height: 100px; border-radius: 16px; 
+    background: #fffefa; display: grid; place-items: center; 
+    color: #719477; font-size: 92px; 
+    box-shadow: 0 16px 27px #506f4c20; z-index: 1; 
+    margin: 0; /* Убираем возможные внешние отступы */
+}
 .sun { position: absolute; top: 17%; right: 19%; font-size: 48px; color: #d9a76e; }
 .plant { position: absolute; left: 17%; bottom: 16%; font-size: 39px; color: #76977a; }
 .sparkle { position: absolute; right: 17%; bottom: 22%; font-size: 26px; color: #fff; }
@@ -162,7 +174,7 @@ footer { display: flex; justify-content: space-between; color: #9aa397; font-siz
     .top { margin-bottom: 23px; }
     .welcome { grid-template-columns: 1fr; }
     .art { min-height: 145px; }
-    .house { transform: scale(.75); }
+    .house { transform: none; width: 96px; height: 75px; font-size: 69px; }
     .welcome-copy { padding: 22px; }
     .welcome-copy h1 { font-size: 30px; }
     .panel { padding: 15px; border-radius: 18px; }

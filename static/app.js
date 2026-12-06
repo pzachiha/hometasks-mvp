@@ -172,6 +172,8 @@ async function selectGroup(id) {
     $('invite-code').classList.add('hidden');
     await refresh(false);
     timer = setInterval(() => refresh(false), 30000);
+        const index = await api('GET', '/groups/').then(gs => gs.findIndex(g => g.id == id) + 1);
+    document.querySelector('.section-title .number').textContent = String(index).padStart(2, '0');
 }
 
 async function refresh(show=true) {
