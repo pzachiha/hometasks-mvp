@@ -81,7 +81,7 @@ async function createGroup(e) {
     try {
         const g = await api('POST','/groups/',{name});
         $('new-group-name').value = '';
-        await loadGroups();
+        await loadGroups(); // Перезагружаем список и выбираем новую группу
         $('group-selector').value = g.id;
         $('invite-code').textContent = 'Код приглашения: ' + g.invite_code;
         $('invite-code').classList.remove('hidden');
@@ -112,26 +112,54 @@ async function selectGroup(id) {
 async function refresh(show=true) {
     if (!groupId) return;
     try {
-        const [m, t] = await Promise.all([api('GET',`/groups/${groupId}/members`), api('GET',`/tasks/group/${groupId}`)]);
-        members = m; tasks = t;
-        renderMembers(); renderTasks(); renderCalendar();
+        // Запрашиваем данные параллельно
+        const [m, t] = await Promise.all([
+            api('GET',`/groups/${groupId}/members`), 
+            api('GET',`/tasks/group/${groupId}`)
+        ]);
+        members = m; 
+        tasks = t;
+        
+        // Принудительная перерисовка всех блоков
+        renderMembers(); 
+        renderTasks(); 
+        renderCalendar();
+        
         if (show) toast('Данные обновлены');
-    } catch(e) { if(show) toast(e.message); else console.error(e); }
+    } catch(e) { 
+        if(show) toast(e.message); 
+        else console.error("Background refresh error:", e); 
+    }
 }
 
 function renderMembers() {
     $('member-count').textContent = members.length;
     $('people-count').textContent = members.length;
-    $('members-list').innerHTML = members.length
-        ? members.map(m => {
+    
+    if (members.length === 0) {
+        $('members-list').innerHTML = '<div class="empty">Добавьте первого участника — вместе будет проще.</div>';
+    } else {
+        $('members-list').innerHTML = members.map(m => {
             const n = m.username || `Пользователь ${m.telegram_id}`;
-            return `<div class="member"><span><i class="avatar">${esc(n[0]?.toUpperCase()||'У')}</i>${esc(n)}</span><button class="mini del" data-remove="${m.id}" title="Удалить">×</button></div>`;
-        }).join('')
-        : '<div class="empty">Добавьте первого участника — вместе будет проще.</div>';
+            return `<div class="member">
+                <span><i class="avatar">${esc(n[0]?.toUpperCase()||'У')}</i>${esc(n)}</span>
+                <button class="mini del" data-remove="${m.id}" title="Удалить">×</button>
+            </div>`;
+        }).join('');
+    }
 
+    // Обновляем селект исполнителей, сохраняя текущий выбор если возможно
     const s = $('task-assignee'), v = s.value;
-    s.innerHTML = '<option value="">Не назначать пока</option>' + members.map(m => `<option value="${m.telegram_id}">${esc(m.username||m.telegram_id)}</option>`).join('');
-    if ([...s.options].some(o => o.value===v)) s.value = v;
+    s.innerHTML = '<option value="">Не назначать пока</option>' + members.map(m => 
+        `<option value="${m.telegram_id}">${esc(m.username||m.telegram_id)}</option>`
+    ).join('');
+    
+    // Восстанавливаем выбор, если участник всё ещё в списке
+    if (v && [...s.options].some(o => o.value === v)) {
+        s.value = v;
+    } else {
+        s.value = "";
+    }
 }
 
 async function addMember(e) {
@@ -141,7 +169,7 @@ async function addMember(e) {
     try {
         await api('POST','/groups/members/',{group_id:groupId,user_name});
         $('new-member-name').value = '';
-        await refresh(false);
+        await refresh(false); // Полное обновление после добавления
         toast('Участник добавлен');
     } catch(x) { toast(x.message); }
 }
@@ -184,26 +212,30 @@ function renderTasks() {
     $('done-count').textContent = done.length;
     $('task-caption').textContent = active.length ? `${active.length} ${plural(active.length)}` : 'Пока нет задач';
 
-    $('tasks-list').innerHTML = active.length
-        ? active.map(t => {
-            const d = isDone(t);
-            const unit = t.recurrence_unit || 'week';
-            const freq = unit==='day'?'дн.':unit==='month'?'мес.':'нед.';
-            const days = (t.weekdays||[]).length && unit==='week' ? ' · '+t.weekdays.map(x=>['Вс','Пн','Вт','Ср','Чт','Пт','Сб'][x]).join(', ') : '';
-            const date = t.due_date ? parseDate(t.due_date).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}) : 'срок не задан';
-            return `<article class="task ${d?'done':''}">
-                <button class="check" data-act="complete" data-id="${t.id}" title="Выполнить">${d?'✓':'○'}</button>
-                <div class="task-info">
-                    <div class="task-name">${esc(t.title)}</div>
-                    <div class="meta">${esc(memberName(t.assigned_to_telegram_id))} · до ${date} · раз в ${t.recurrence_interval||1} ${freq}${days}${t.auto_rotate?' · ↻ очередь':''}${d?' · выполнено':''}</div>
-                </div>
-                <div class="actions">
-                    <button class="mini" data-act="skip" data-id="${t.id}" title="Сбросить исполнителя">↷</button>
-                    <button class="mini del" data-act="delete" data-id="${t.id}" title="Удалить">×</button>
-                </div>
-            </article>`;
-        }).join('')
-        : '<div class="empty">Здесь пока тихо и спокойно ✨<br>Добавьте первую задачу выше.</div>';
+    if (active.length === 0) {
+        $('tasks-list').innerHTML = '<div class="empty">Здесь пока тихо и спокойно ✨<br>Добавьте первую задачу выше.</div>';
+        return;
+    }
+
+    $('tasks-list').innerHTML = active.map(t => {
+        const d = isDone(t);
+        const unit = t.recurrence_unit || 'week';
+        const freq = unit==='day'?'дн.':unit==='month'?'мес.':'нед.';
+        const days = (t.weekdays||[]).length && unit==='week' ? ' · '+t.weekdays.map(x=>['Вс','Пн','Вт','Ср','Чт','Пт','Сб'][x]).join(', ') : '';
+        const date = t.due_date ? parseDate(t.due_date).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}) : 'срок не задан';
+        
+        return `<article class="task ${d?'done':''}">
+            <button class="check" data-act="complete" data-id="${t.id}" title="Выполнить">${d?'✓':'○'}</button>
+            <div class="task-info">
+                <div class="task-name">${esc(t.title)}</div>
+                <div class="meta">${esc(memberName(t.assigned_to_telegram_id))} · до ${date} · раз в ${t.recurrence_interval||1} ${freq}${days}${t.auto_rotate?' · ↻ очередь':''}${d?' · выполнено':''}</div>
+            </div>
+            <div class="actions">
+                <button class="mini" data-act="skip" data-id="${t.id}" title="Сбросить исполнителя">↷</button>
+                <button class="mini del" data-act="delete" data-id="${t.id}" title="Удалить">×</button>
+            </div>
+        </article>`;
+    }).join('');
 }
 
 function renderCalendar() {
@@ -222,7 +254,7 @@ function renderCalendar() {
         </button>`;
     }).join('');
 
-    // ИСПРАВЛЕНИЕ: Безопасная работа с day-detail
+    // Безопасная отрисовка деталей дня
     let detail = document.getElementById('day-detail');
     if (!detail) {
         detail = document.createElement('div');
