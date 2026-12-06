@@ -34,7 +34,7 @@ def upgrade():
             "recurrence_unit",
             sa.String(length=16),
             False,
-            "week",
+            "'week'",
         ),
         (
             "recurrence_interval",
