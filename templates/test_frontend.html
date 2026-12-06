@@ -167,6 +167,10 @@
                 <button class="primary">Создать группу ＋</button>
             </form>
             <div id="invite-code" class="invite hidden" style="margin-top:11px; padding:10px; background:#edf3e9; color:#52785d; border-radius:10px; font-size:11px; font-weight:800;"></div>
+            <form id="join-group-form" class="inline">
+                <input id="join-invite-code" maxlength="100" placeholder="Код приглашения, например HT-A1B2C3D4">
+                <button class="secondary">Вступить в группу</button>
+            </form>
         </section>
 
         <div id="workspace" class="hidden">
@@ -228,10 +232,10 @@
 
             <section class="panel">
                 <div class="section-title"><div><small class="eyebrow">УЧАСТНИКИ</small><h2>Команда <span id="member-count" class="count">0</span></h2></div></div>
-                <form id="add-member-form" class="inline">
-                    <input id="new-member-name" maxlength="64" placeholder="Имя или @username" required>
-                    <button class="secondary">Добавить</button>
-                </form>
+                <p style="font-size:11px;color:var(--muted);line-height:1.6;">
+                    Чтобы добавить участника, отправьте ему код приглашения группы.
+                    Он должен открыть приложение через Telegram и ввести этот код.
+                </p>
                 <div id="members-list" class="members" style="margin-top:15px;"></div>
             </section>
         </div>
@@ -246,7 +250,7 @@
 (() => {
 'use strict';
 const API = '/api/v1', tg = window.Telegram?.WebApp;
-let token = null, groupId = null, members = [], tasks = [], timer = null, toastTimer, selectedDay = 0;
+let token = null, groupId = null, groups = [], members = [], tasks = [], timer = null, toastTimer, selectedDay = 0;
 
 const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d };
 const isoDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -296,12 +300,18 @@ async function login() {
 
 async function loadGroups() {
     try {
-        const a = await api('GET','/groups/'), s = $('group-selector'), old = groupId;
-        s.innerHTML = '<option value="">Выберите группу</option>' + a.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
-        if (a.length) {
-            const id = a.some(g => g.id===old) ? old : a[0].id;
-            s.value = id; await selectGroup(id);
-        } else { groupId = null; $('workspace').classList.add('hidden'); }
+        groups = await api('GET','/groups/');
+        const s = $('group-selector'), old = groupId;
+        s.innerHTML = '<option value="">Выберите группу</option>' + groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+        if (groups.length) {
+            const id = groups.some(g => Number(g.id) === Number(old)) ? old : groups[0].id;
+            s.value = id;
+            await selectGroup(id);
+        } else {
+            groupId = null;
+            $('workspace').classList.add('hidden');
+            $('invite-code').classList.add('hidden');
+        }
     } catch(e) { toast("Ошибка загрузки групп: " + e.message); }
 }
 
@@ -312,9 +322,10 @@ async function createGroup(e) {
     try {
         const g = await api('POST','/groups/',{name});
         $('new-group-name').value = '';
-        await loadGroups(); 
+        await loadGroups();
         $('group-selector').value = g.id;
-        $('invite-code').textContent = 'Код: ' + g.invite_code;
+        await selectGroup(g.id);
+        $('invite-code').textContent = 'Код приглашения: ' + g.invite_code;
         $('invite-code').classList.remove('hidden');
         toast('Группа создана! Вы добавлены как участник.');
     } catch(x) { toast(x.message); }
@@ -331,7 +342,13 @@ async function selectGroup(id) {
     groupId = id ? Number(id) : null;
     if (!groupId) { $('workspace').classList.add('hidden'); return; }
     $('workspace').classList.remove('hidden');
-    $('invite-code').classList.add('hidden');
+    const selectedGroup = groups.find(g => Number(g.id) === Number(groupId));
+    if (selectedGroup?.invite_code) {
+        $('invite-code').textContent = 'Код приглашения: ' + selectedGroup.invite_code;
+        $('invite-code').classList.remove('hidden');
+    } else {
+        $('invite-code').classList.add('hidden');
+    }
     await refresh(false);
     timer = setInterval(() => refresh(false), 30000);
 }
@@ -377,11 +394,11 @@ function renderMembers() {
     $('member-count').textContent = members.length;
     $('people-count').textContent = members.length;
     if (members.length === 0) {
-        $('members-list').innerHTML = '<div class="empty">Добавьте первого участника</div>';
+        $('members-list').innerHTML = '<div class="empty">Пока нет участников</div>';
     } else {
         $('members-list').innerHTML = members.map(m => {
             const n = m.username || `User ${m.telegram_id}`;
-            return `<div class="member"><span><i class="avatar">${esc(n[0]?.toUpperCase()||'У')}</i>${esc(n)}</span><button class="mini del" data-remove="${m.id}" title="Удалить">×</button></div>`;
+            return `<div class="member"><span><i class="avatar">${esc(n[0]?.toUpperCase()||'У')}</i>${esc(n)}</span></div>`;
         }).join('');
     }
     const s = $('task-assignee'), v = s.value;
@@ -389,22 +406,21 @@ function renderMembers() {
     if (v && [...s.options].some(o => o.value === v)) s.value = v;
 }
 
-async function addMember(e) {
+async function joinGroup(e) {
     e.preventDefault();
-    const user_name = $('new-member-name').value.trim();
-    if (!user_name) return;
-    try {
-        await api('POST','/groups/members/',{group_id:groupId,user_name});
-        $('new-member-name').value = '';
-        await refresh(false);
-        toast('Участник добавлен');
-    } catch(x) { toast(x.message); }
-}
+    const invite_code = $('join-invite-code').value.trim();
+    if (!invite_code) return toast('Введите код приглашения');
 
-async function removeMember(id) {
-    if (!confirm('Удалить участника?')) return;
-    try { await api('DELETE',`/groups/${groupId}/members/${id}`); await refresh(false); toast('Участник удалён'); } 
-    catch(e) { toast(e.message); }
+    try {
+        const joined = await api('POST', '/groups/join', { invite_code });
+        $('join-invite-code').value = '';
+        await loadGroups();
+        $('group-selector').value = joined.id;
+        await selectGroup(joined.id);
+        toast('Вы вступили в группу!');
+    } catch (x) {
+        toast(x.message);
+    }
 }
 
 function plural(n) { return n%10===1 && n%100!==11 ? 'задача' : n%10>=2 && n%10<=4 && !(n%100>=12 && n%100<=14) ? 'задачи' : 'задач'; }
@@ -562,12 +578,12 @@ $('login-button').addEventListener('click', login);
 $('create-group-form').addEventListener('submit', createGroup);
 $('delete-group-button').addEventListener('click', deleteGroup);
 $('group-selector').addEventListener('change', e => selectGroup(e.target.value).catch(x => toast(x.message)));
-$('add-member-form').addEventListener('submit', addMember);
+$('join-group-form').addEventListener('submit', joinGroup);
 $('create-task-form').addEventListener('submit', createTask);
 $('refresh-button').addEventListener('click', () => refresh(true));
 $('rotate-button').addEventListener('click', rotate);
 $('tasks-list').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if(b) taskAction(b.dataset.act, b.dataset.id); });
-$('members-list').addEventListener('click', e => { const b = e.target.closest('[data-remove]'); if(b) removeMember(b.dataset.remove); });
+// Удаление участников отключено: отдельный endpoint для этого пока не добавлен.
 $('calendar').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if(b) { selectedDay = Number(b.dataset.day); renderCalendar(); } });
 $('task-unit').addEventListener('change', e => $('weekday-wrap').classList.toggle('hidden', e.target.value !== 'week'));
 $('task-due').value = isoDate(today());
