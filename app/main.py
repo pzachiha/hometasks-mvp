@@ -17,9 +17,8 @@ async def lifespan(app: FastAPI):
     start_scheduler()
     yield
     stop_scheduler()
-    
+
 app = FastAPI(title="HomeTasks Split MVP", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Разрешаем CORS для всех источников (важно для Telegram WebApp!)
 app.add_middleware(

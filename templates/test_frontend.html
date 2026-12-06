@@ -6,26 +6,140 @@
     <meta name="theme-color" content="#f7f5ef">
     <title>HomeTasks — уютный порядок</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <link rel="stylesheet" href="/static/styles.css">
+    
+    <!-- ВЕСЬ CSS ВНУТРИ -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Nunito:wght@500;600;700;800;900&display=swap');
+        :root { --ink:#29352f; --muted:#87928a; --green:#5d8a70; --green-dark:#456e58; --line:#e9e9df; --bg:#f7f6f0; --cream:#fffefa; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; padding-bottom: 40px; }
+        .shell { max-width: 780px; margin: auto; padding: 22px; }
+        .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
+        .logo { width: 44px; height: 44px; border-radius: 16px; background: var(--green); color: white; display: grid; place-items: center; font-size: 29px; }
+        .brand b { font: 900 19px Nunito; letter-spacing: -.7px; } .brand b span { color: var(--green); }
+        .brand small { display: block; color: var(--muted); font-size: 10px; }
+        .pill { font-size: 10px; color: var(--green-dark); background: #e8f0e5; border-radius: 20px; padding: 8px 12px; font-weight: 800; }
+        h1 { font: 900 clamp(29px, 6vw, 43px)/1.12 Nunito; letter-spacing: -1.6px; margin: 8px 0 10px; }
+        h1 em { font-style: normal; color: var(--green); }
+        h2 { font: 900 22px Nunito; margin: 3px 0; }
+        .eyebrow { font-size: 9px; letter-spacing: 1.55px; font-weight: 800; color: #91a08e; }
+        
+        /* Login Screen */
+        .welcome { display: grid; grid-template-columns: .85fr 1.15fr; background: var(--cream); border: 1px solid #e8e7dc; border-radius: 27px; overflow: hidden; min-height: 370px; margin-bottom: 20px;}
+        .art { background: linear-gradient(145deg, #e9efe2, #f4e5d7); display: grid; place-items: center; position: relative; overflow: hidden; min-height: 200px; }
+        .house { width: 128px; height: 100px; border-radius: 16px; background: #fffefa; display: grid; place-items: center; color: #719477; font-size: 92px; z-index: 1; }
+        .sun { position: absolute; top: 17%; right: 19%; font-size: 48px; color: #d9a76e; }
+        .plant { position: absolute; left: 17%; bottom: 16%; font-size: 39px; color: #76977a; }
+        .sparkle { position: absolute; right: 17%; bottom: 22%; font-size: 26px; color: #fff; }
+        .welcome-copy { align-self: center; padding: 38px 34px; }
+        .welcome-copy p { font-size: 13px; line-height: 1.8; color: var(--muted); margin: 14px 0 22px; }
+        .hint { display: block; color: #9aa49a; font-size: 10px; line-height: 1.6; margin-top: 11px; }
+        .wide { width: 100%; height: 48px; }
+        
+        /* Main Layout */
+        .intro { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 22px; }
+        .flower { width: 57px; height: 57px; border-radius: 21px; background: #e8eee2; color: #739578; display: grid; place-items: center; font-size: 32px; transform: rotate(8deg); }
+        .panel { background: var(--cream); border: 1px solid #e8e7dc; border-radius: 22px; padding: 21px; margin-bottom: 15px; }
+        .section-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        
+        /* Forms & Inputs */
+        .group-row, .inline { display: flex; gap: 8px; margin-top: 11px; align-items: stretch; }
+        .field { display: flex; flex-direction: column; gap: 7px; font-size: 11px; color: var(--muted); font-weight: 700; min-width: 0; flex: 1; }
+        .grow { flex: 1; }
+        input, select { height: 44px; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: #fbfaf5; color: var(--ink); padding: 0 12px; outline: none; font: inherit; font-size: 12px; }
+        input:focus, select:focus { border-color: #9bb99e; box-shadow: 0 0 0 3px #5d8a7015; }
+        
+        /* Buttons */
+        button { font-family: inherit; cursor: pointer; border: 0; border-radius: 12px; min-height: 43px; padding: 0 15px; font-size: 11px; font-weight: 800; transition: transform .1s; }
+        button:active { transform: scale(0.98); }
+        .primary { background: linear-gradient(135deg, #719b7c, #527e64); color: white; }
+        .secondary { background: #edf2e9; color: #52785d; }
+        .soft { background: #f1eee4; color: #687b64; min-height: 34px; padding: 0 11px; font-size: 10px; }
+        .icon-btn { width: 43px; padding: 0; background: #f2f1e9; color: #71816f; font-size: 19px; }
+        .danger { color: #c77d72; }
+        .mini { width: 29px; height: 29px; border: 0; border-radius: 9px; background: #f1f1e9; color: #81907e; font-size: 14px; }
+        .mini.del { color: #c77d72; }
+        
+        /* Stats & Tasks */
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; }
+        .stats article { display: flex; flex-direction: column; padding: 15px; border-radius: 17px; background: #edf1e8; }
+        .stats article.mint { background: #e8f1e8; } .stats article.lilac { background: #f0edf4; }
+        .stats small { font-size: 9px; color: #829080; font-weight: 800; letter-spacing: .7px; }
+        .stats strong { font: 900 28px Nunito; line-height: 1.3; }
+        
+        .task-form { padding: 15px; background: #f7f6ef; border: 1px solid #eeede3; border-radius: 17px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 11px; }
+        .weekday-wrap { margin-top: 13px; }
+        .weekdays { display: flex; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
+        .weekdays label { cursor: pointer; }
+        .weekdays input { position: absolute; opacity: 0; pointer-events: none; }
+        .weekdays span { width: 37px; height: 35px; border: 1px solid #e4e6da; border-radius: 11px; background: #fffefa; display: grid; place-items: center; color: #839080; font-size: 10px; font-weight: 800; }
+        .weekdays input:checked + span { background: #e5eee3; border-color: #a9c2a8; color: #4f795a; }
+        
+        .toggle-line { display: flex; align-items: center; gap: 10px; margin: 15px 0 13px; cursor: pointer; }
+        .toggle-line > input { position: absolute; opacity: 0; }
+        .toggle-ui { width: 37px; height: 22px; border-radius: 20px; background: #d9ddd4; position: relative; flex: 0 0 37px; transition: .2s; }
+        .toggle-ui:after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: .2s; }
+        .toggle-line input:checked + .toggle-ui { background: #6f9877; }
+        .toggle-line input:checked + .toggle-ui:after { transform: translateX(15px); }
+        .toggle-line b { display: block; font-size: 11px; color: #526455; }
+        .toggle-line small { display: block; font-size: 9px; color: #98a197; margin-top: 3px; }
+        
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 10px; color: #829080; font-size: 10px; font-weight: 700; }
+        .list { display: flex; flex-direction: column; gap: 8px; }
+        .task { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 15px; background: #fffefa; }
+        .check { width: 30px; height: 30px; flex: 0 0 30px; border: 0; border-radius: 10px; background: #edf2e9; color: #5d8a70; font-weight: 800; }
+        .task.done { background: #f8faf6; } .task.done .check { background: #deeee0; color: #548765; }
+        .task.done .task-name { text-decoration: line-through; color: #9aa69a; }
+        .task-info { flex: 1; min-width: 0; }
+        .task-name { font-size: 12px; font-weight: 800; overflow-wrap: anywhere; }
+        .meta { font-size: 10px; color: #929d90; margin-top: 4px; line-height: 1.5; }
+        .actions { display: flex; gap: 4px; }
+        
+        /* Members & Calendar */
+        .member { display: flex; align-items: center; justify-content: space-between; padding: 9px 2px; border-bottom: 1px solid #f0f0e8; font-size: 12px; font-weight: 700; }
+        .avatar { display: inline-grid; place-items: center; width: 29px; height: 29px; margin-right: 9px; border-radius: 10px; background: #eaf0e5; color: #64866a; font-size: 11px; }
+        .count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 8px; background: #edf2e9; color: #527d5e; font-size: 10px; }
+        
+        .calendar-head { display: flex; justify-content: space-between; align-items: center; color: #829080; font-size: 10px; font-weight: 700; margin-bottom: 10px; }
+        .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+        .cal-day { min-height: 76px; border: 1px solid #ecece2; border-radius: 13px; background: #fbfaf5; padding: 8px 4px; text-align: center; cursor: pointer; color: #526052; }
+        .cal-day .dow { display: block; font-size: 9px; color: #9aa397; }
+        .cal-day .num { display: block; font: 800 17px Nunito; margin: 5px 0; }
+        .cal-day .dots { display: flex; justify-content: center; gap: 3px; min-height: 6px; }
+        .cal-day .dots i { width: 5px; height: 5px; border-radius: 50%; background: #7da283; }
+        .cal-day.selected { background: #eaf1e7; border-color: #abc2a8; }
+        .cal-day.today .num { color: #4f805d; }
+        .day-detail { margin-top: 10px; padding: 11px 13px; border-radius: 13px; background: #f4f3ea; font-size: 10px; color: #667565; line-height: 1.6; }
+        
+        .empty { text-align: center; padding: 22px 10px; color: #91a08f; font-size: 12px; line-height: 1.6; background: #faf9f4; border: 1px dashed #e4e5d9; border-radius: 14px; }
+        .hidden { display: none !important; }
+        footer { display: flex; justify-content: space-between; color: #9aa397; font-size: 9px; padding: 9px 4px; }
+        .toast { position: fixed; bottom: 22px; left: 50%; transform: translate(-50%, 20px); background: #344b3b; color: white; padding: 12px 17px; border-radius: 13px; font-size: 11px; opacity: 0; pointer-events: none; transition: .2s; z-index: 5; max-width: 90%; text-align: center; }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+        
+        @media (max-width: 560px) {
+            .shell { padding: 16px 13px 28px; }
+            .welcome { grid-template-columns: 1fr; }
+            .art { min-height: 145px; }
+            .house { width: 96px; height: 75px; font-size: 69px; }
+            .welcome-copy { padding: 22px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .toolbar { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
 </head>
 <body>
 <div class="shell">
-    <!-- HEADER -->
     <header class="top">
-        <a class="brand">
-            <span class="logo">⌂</span>
-            <span><b>home<span>tasks</span></b><small>Домашние дела без суеты</small></span>
-        </a>
+        <a class="brand"><span class="logo">⌂</span><span><b>home<span>tasks</span></b><small>Домашние дела без суеты</small></span></a>
         <span class="pill">✿ вместе уютнее</span>
     </header>
 
-    <!-- LOGIN SCREEN -->
     <section id="login-screen" class="welcome">
         <div class="art">
-            <div class="sun">☼</div>
-            <div class="house">⌂</div>
-            <span class="plant">❋</span>
-            <span class="sparkle">✦</span>
+            <div class="sun">☼</div><div class="house">⌂</div><span class="plant">❋</span><span class="sparkle">✦</span>
         </div>
         <div class="welcome-copy">
             <small class="eyebrow">ВАШ ДОМ · ВАША КОМАНДА</small>
@@ -36,55 +150,39 @@
         </div>
     </section>
 
-    <!-- MAIN SCREEN -->
     <main id="main-screen" class="hidden">
         <div class="intro">
-            <div>
-                <small class="eyebrow">ВАШЕ ПРОСТРАНСТВО</small>
-                <h1>Всё по <em>полочкам.</em></h1>
-            </div>
+            <div><small class="eyebrow">ВАШЕ ПРОСТРАНСТВО</small><h1>Всё по <em>полочкам.</em></h1></div>
             <div class="flower">✿</div>
         </div>
 
-        <!-- GROUPS PANEL -->
         <section class="panel">
-            <div class="section-title">
-                <div><small class="eyebrow">КОМАНДА</small><h2>Моя группа</h2></div>
-            </div>
+            <div class="section-title"><div><small class="eyebrow">КОМАНДА</small><h2>Моя группа</h2></div></div>
             <div class="group-row">
-                <label class="field grow">Текущая группа
-                    <select id="group-selector"><option value="">Выберите группу</option></select>
-                </label>
+                <label class="field grow">Текущая группа<select id="group-selector"><option value="">Выберите группу</option></select></label>
                 <button id="delete-group-button" class="icon-btn danger" title="Удалить группу">⌫</button>
             </div>
             <form id="create-group-form" class="inline">
                 <input id="new-group-name" maxlength="80" placeholder="Например, Наша квартира">
                 <button class="primary">Создать группу ＋</button>
             </form>
-            <div id="invite-code" class="invite hidden"></div>
+            <div id="invite-code" class="invite hidden" style="margin-top:11px; padding:10px; background:#edf3e9; color:#52785d; border-radius:10px; font-size:11px; font-weight:800;"></div>
         </section>
 
         <div id="workspace" class="hidden">
-            <!-- STATS -->
             <div class="stats">
                 <article><small>АКТИВНЫХ ДЕЛ</small><strong id="total-count">0</strong></article>
                 <article class="mint"><small>ВЫПОЛНЕНО</small><strong id="done-count">0</strong></article>
                 <article class="lilac"><small>УЧАСТНИКОВ</small><strong id="people-count">0</strong></article>
             </div>
 
-            <!-- CALENDAR -->
             <section class="panel calendar-panel">
-                <div class="section-title">
-                    <div><small class="eyebrow">ПЛАН НА НЕДЕЛЮ</small><h2>Календарь</h2></div>
-                </div>
-                <div class="calendar-head">
-                    <span id="week-label">Ближайшие 7 дней</span>
-                </div>
+                <div class="section-title"><div><small class="eyebrow">ПЛАН НА НЕДЕЛЮ</small><h2>Календарь</h2></div></div>
+                <div class="calendar-head"><span id="week-label">Ближайшие 7 дней</span></div>
                 <div id="calendar" class="calendar"></div>
                 <div id="day-detail" class="day-detail hidden"></div>
             </section>
 
-            <!-- TASKS -->
             <section class="panel">
                 <div class="section-title">
                     <div><small class="eyebrow">СПИСОК ДЕЛ</small><h2>Задачи</h2></div>
@@ -92,37 +190,17 @@
                 </div>
                 
                 <form id="create-task-form" class="task-form">
-                    <label class="field">Что нужно сделать?
-                        <input id="new-task-title" maxlength="160" placeholder="Например, вынести мусор" required>
-                    </label>
+                    <label class="field">Что нужно сделать?<input id="new-task-title" maxlength="160" placeholder="Например, вынести мусор" required></label>
                     <div class="form-grid">
-                        <label class="field">Кто выполняет?
-                            <select id="task-assignee"><option value="">Не назначать пока</option></select>
-                        </label>
-                        <label class="field">Первый срок
-                            <input id="task-due" type="date">
-                        </label>
+                        <label class="field">Кто выполняет?<select id="task-assignee"><option value="">Не назначать пока</option></select></label>
+                        <label class="field">Первый срок<input id="task-due" type="date"></label>
                     </div>
-                    
                     <div class="form-grid recurrence">
-                        <label class="field">Повторять
-                            <select id="task-unit">
-                                <option value="week">Каждую неделю</option>
-                                <option value="day">Каждый день</option>
-                                <option value="month">Каждый месяц</option>
-                            </select>
-                        </label>
-                        <label class="field">Периодичность
-                            <select id="task-interval">
-                                <option value="1">Каждый период</option>
-                                <option value="2">Раз в 2 периода</option>
-                                <option value="3">Раз в 3 периода</option>
-                            </select>
-                        </label>
+                        <label class="field">Повторять<select id="task-unit"><option value="week">Каждую неделю</option><option value="day">Каждый день</option><option value="month">Каждый месяц</option></select></label>
+                        <label class="field">Периодичность<select id="task-interval"><option value="1">Каждый период</option><option value="2">Раз в 2 периода</option><option value="3">Раз в 3 периода</option></select></label>
                     </div>
-
                     <div id="weekday-wrap" class="weekday-wrap">
-                        <span class="field-label">В какие дни недели?</span>
+                        <span class="field-label" style="font-size:11px;color:var(--muted);font-weight:700;">В какие дни недели?</span>
                         <div class="weekdays">
                             <label><input type="checkbox" value="1" checked><span>Пн</span></label>
                             <label><input type="checkbox" value="2"><span>Вт</span></label>
@@ -133,28 +211,23 @@
                             <label><input type="checkbox" value="0"><span>Вс</span></label>
                         </div>
                     </div>
-
                     <label class="toggle-line">
                         <input id="task-auto-rotate" type="checkbox">
                         <span class="toggle-ui"></span>
                         <span><b>Чередовать исполнителей</b><small>При выполнении задача перейдет следующему</small></span>
                     </label>
-                    
-                    <button class="primary add-task" style="margin-top:15px;">Добавить задачу ＋</button>
+                    <button class="primary add-task" style="margin-top:15px; width:100%;">Добавить задачу ＋</button>
                 </form>
 
-                <div class="toolbar" style="margin-top:20px;">
+                <div class="toolbar">
                     <span id="task-caption">Список дел пуст</span>
                     <button id="rotate-button" class="soft">⤨ Распределить случайно</button>
                 </div>
                 <div id="tasks-list" class="list" style="margin-top:10px;"></div>
             </section>
 
-            <!-- MEMBERS -->
             <section class="panel">
-                <div class="section-title">
-                    <div><small class="eyebrow">УЧАСТНИКИ</small><h2>Команда <span id="member-count" class="count">0</span></h2></div>
-                </div>
+                <div class="section-title"><div><small class="eyebrow">УЧАСТНИКИ</small><h2>Команда <span id="member-count" class="count">0</span></h2></div></div>
                 <form id="add-member-form" class="inline">
                     <input id="new-member-name" maxlength="64" placeholder="Имя или @username" required>
                     <button class="secondary">Добавить</button>
@@ -164,13 +237,284 @@
         </div>
     </main>
 
-    <footer>
-        <span>HomeTasks Split MVP</span>
-    </footer>
+    <footer><span>HomeTasks Split MVP</span></footer>
 </div>
 <div id="toast" class="toast"></div>
 
-<!-- ПОДКЛЮЧАЕМ НАШ СТАБИЛЬНЫЙ JS -->
-<script src="/static/app.js" defer></script>
+<!-- ВЕСЬ JS ВНУТРИ -->
+<script>
+(() => {
+'use strict';
+const API = '/api/v1', tg = window.Telegram?.WebApp;
+let token = null, groupId = null, members = [], tasks = [], timer = null, toastTimer, selectedDay = 0;
+
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d };
+const isoDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parseDate = s => { if(!s) return today(); const [y,m,d] = String(s).slice(0,10).split('-').map(Number); return new Date(y,m-1,d) };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(s) {
+    $('toast').textContent = s;
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+}
+
+function memberName(id) {
+    const m = members.find(x => Number(x.telegram_id) === Number(id));
+    return m ? (m.username || `Пользователь ${m.telegram_id}`) : 'Не назначено';
+}
+
+async function api(method, path, body) {
+    const h = {};
+    if (token) h.Authorization = 'Bearer ' + token;
+    if (body !== undefined) h['Content-Type'] = 'application/json';
+    try {
+        const r = await fetch(API + path, {method, headers:h, body: body===undefined ? undefined : JSON.stringify(body)});
+        let d = {}; try { d = await r.json(); } catch {}
+        if (!r.ok) throw Error(d.detail || `Ошибка ${r.status}`);
+        return d;
+    } catch (e) { console.error("API Error:", e); throw e; }
+}
+
+async function login() {
+    if (!tg?.initData) { $('login-hint').textContent = 'Вход доступен только внутри Telegram.'; return toast('Откройте HomeTasks в Telegram'); }
+    try {
+        const f = new URLSearchParams(); f.set('init_data', tg.initData);
+        const r = await fetch(API+'/auth/login', {method:'POST', body:f});
+        const d = await r.json();
+        if (!r.ok) throw Error(d.detail || 'Ошибка входа');
+        token = d.access_token;
+        $('login-screen').classList.add('hidden');
+        $('main-screen').classList.remove('hidden');
+        tg.expand?.();
+        await loadGroups();
+        toast('Рады видеть вас! 👋');
+    } catch(e) { toast(e.message); }
+}
+
+async function loadGroups() {
+    try {
+        const a = await api('GET','/groups/'), s = $('group-selector'), old = groupId;
+        s.innerHTML = '<option value="">Выберите группу</option>' + a.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+        if (a.length) {
+            const id = a.some(g => g.id===old) ? old : a[0].id;
+            s.value = id; await selectGroup(id);
+        } else { groupId = null; $('workspace').classList.add('hidden'); }
+    } catch(e) { toast("Ошибка загрузки групп: " + e.message); }
+}
+
+async function createGroup(e) {
+    e.preventDefault();
+    const name = $('new-group-name').value.trim();
+    if (!name) return;
+    try {
+        const g = await api('POST','/groups/',{name});
+        $('new-group-name').value = '';
+        await loadGroups(); 
+        $('group-selector').value = g.id;
+        $('invite-code').textContent = 'Код: ' + g.invite_code;
+        $('invite-code').classList.remove('hidden');
+        toast('Группа создана! Вы добавлены как участник.');
+    } catch(x) { toast(x.message); }
+}
+
+async function deleteGroup() {
+    if (!groupId || !confirm('Удалить группу навсегда?')) return;
+    try { await api('DELETE', `/groups/${groupId}`); groupId = null; await loadGroups(); toast('Группа удалена'); } 
+    catch(e) { toast(e.message); }
+}
+
+async function selectGroup(id) {
+    clearInterval(timer);
+    groupId = id ? Number(id) : null;
+    if (!groupId) { $('workspace').classList.add('hidden'); return; }
+    $('workspace').classList.remove('hidden');
+    $('invite-code').classList.add('hidden');
+    await refresh(false);
+    timer = setInterval(() => refresh(false), 30000);
+}
+
+async function refresh(show=true) {
+    if (!groupId) return;
+    try {
+        const [m, t] = await Promise.all([api('GET',`/groups/${groupId}/members`), api('GET',`/tasks/group/${groupId}`)]);
+        members = m; tasks = t;
+        renderMembers(); renderTasks(); renderCalendar();
+        if (show) toast('Данные обновлены');
+    } catch(e) { if(show) toast(e.message); else console.error("Refresh error:", e); }
+}
+
+function renderMembers() {
+    $('member-count').textContent = members.length;
+    $('people-count').textContent = members.length;
+    if (members.length === 0) {
+        $('members-list').innerHTML = '<div class="empty">Добавьте первого участника</div>';
+    } else {
+        $('members-list').innerHTML = members.map(m => {
+            const n = m.username || `User ${m.telegram_id}`;
+            return `<div class="member"><span><i class="avatar">${esc(n[0]?.toUpperCase()||'У')}</i>${esc(n)}</span><button class="mini del" data-remove="${m.id}" title="Удалить">×</button></div>`;
+        }).join('');
+    }
+    const s = $('task-assignee'), v = s.value;
+    s.innerHTML = '<option value="">Не назначать пока</option>' + members.map(m => `<option value="${m.telegram_id}">${esc(m.username||m.telegram_id)}</option>`).join('');
+    if (v && [...s.options].some(o => o.value === v)) s.value = v;
+}
+
+async function addMember(e) {
+    e.preventDefault();
+    const user_name = $('new-member-name').value.trim();
+    if (!user_name) return;
+    try {
+        await api('POST','/groups/members/',{group_id:groupId,user_name});
+        $('new-member-name').value = '';
+        await refresh(false);
+        toast('Участник добавлен');
+    } catch(x) { toast(x.message); }
+}
+
+async function removeMember(id) {
+    if (!confirm('Удалить участника?')) return;
+    try { await api('DELETE',`/groups/${groupId}/members/${id}`); await refresh(false); toast('Участник удалён'); } 
+    catch(e) { toast(e.message); }
+}
+
+function plural(n) { return n%10===1 && n%100!==11 ? 'задача' : n%10>=2 && n%10<=4 && !(n%100>=12 && n%100<=14) ? 'задачи' : 'задач'; }
+function isDone(t) { return !!t.completed_at && !!t.due_date && parseDate(t.due_date) > today(); }
+
+function renderTasks() {
+    const active = tasks.filter(t => t.is_active !== false);
+    const done = active.filter(isDone);
+    $('total-count').textContent = active.length;
+    $('done-count').textContent = done.length;
+    $('task-caption').textContent = active.length ? `${active.length} ${plural(active.length)}` : 'Список дел пуст';
+    if (active.length === 0) {
+        $('tasks-list').innerHTML = '<div class="empty">Здесь пока тихо ✨<br>Добавьте первую задачу выше.</div>';
+        return;
+    }
+    $('tasks-list').innerHTML = active.map(t => {
+        const d = isDone(t);
+        const unit = t.recurrence_unit || 'week';
+        const freq = unit==='day'?'дн.':unit==='month'?'мес.':'нед.';
+        const days = (t.weekdays||[]).length && unit==='week' ? ' · '+t.weekdays.map(x=>['Вс','Пн','Вт','Ср','Чт','Пт','Сб'][x]).join(', ') : '';
+        const date = t.due_date ? parseDate(t.due_date).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}) : 'без срока';
+        return `<article class="task ${d?'done':''}">
+            <button class="check" data-act="complete" data-id="${t.id}" title="Выполнить">${d?'✓':'○'}</button>
+            <div class="task-info">
+                <div class="task-name">${esc(t.title)}</div>
+                <div class="meta">${esc(memberName(t.assigned_to_telegram_id))} · до ${date} · раз в ${t.recurrence_interval||1} ${freq}${days}${t.auto_rotate?' · ↻':''}${d?' · готово':''}</div>
+            </div>
+            <div class="actions">
+                <button class="mini" data-act="skip" data-id="${t.id}" title="Пропустить">↷</button>
+                <button class="mini del" data-act="delete" data-id="${t.id}" title="Удалить">×</button>
+            </div>
+        </article>`;
+    }).join('');
+}
+
+function dueOn(t, date) {
+    if (!t.due_date) return false;
+    const base = parseDate(t.due_date), diff = Math.round((date-base)/86400000);
+    const unit = t.recurrence_unit || 'week', interval = Number(t.recurrence_interval || 1);
+    if (diff < 0) return false;
+    if (unit === 'day') return diff % interval === 0;
+    if (unit === 'week') {
+        const w = Array.isArray(t.weekdays) && t.weekdays.length ? t.weekdays : [base.getDay()];
+        return w.includes(date.getDay()) && Math.floor(diff/7) % interval === 0 && date >= base;
+    }
+    const months = (date.getFullYear()-base.getFullYear())*12 + date.getMonth()-base.getMonth();
+    const lastDay = new Date(date.getFullYear(), date.getMonth()+1, 0).getDate();
+    return months >= 0 && months % interval === 0 && date.getDate() === Math.min(base.getDate(), lastDay);
+}
+
+function renderCalendar() {
+    const start = today();
+    const week = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+    const dates = Array.from({length:7}, (_,i) => new Date(start.getFullYear(), start.getMonth(), start.getDate()+i));
+    $('week-label').textContent = dates[0].toLocaleDateString('ru-RU',{day:'numeric',month:'long'}) + ' — ' + dates[6].toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+    $('calendar').innerHTML = dates.map((d,i) => {
+        const count = tasks.filter(t => t.is_active!==false && dueOn(t,d)).length;
+        return `<button class="cal-day ${i===selectedDay?'selected':''} ${i===0?'today':''}" data-day="${i}">
+            <span class="dow">${week[d.getDay()]}</span><span class="num">${d.getDate()}</span>
+            <span class="dots">${Array.from({length:Math.min(count,4)}, () => '<i></i>').join('')}</span>
+        </button>`;
+    }).join('');
+    const detail = $('day-detail');
+    if (detail) {
+        const date = dates[selectedDay];
+        const items = tasks.filter(t => t.is_active!==false && dueOn(t,date));
+        detail.classList.toggle('hidden', items.length === 0);
+        if (items.length > 0) {
+            detail.innerHTML = `<b>${selectedDay===0?'Сегодня':date.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</b><br>${items.map(t => `• ${esc(t.title)} — ${esc(memberName(t.assigned_to_telegram_id))}`).join('<br>')}`;
+        }
+    }
+}
+
+async function createTask(e) {
+    e.preventDefault();
+    const title = $('new-task-title').value.trim();
+    const a = $('task-assignee').value;
+    const unit = $('task-unit').value;
+    const interval = Number($('task-interval').value);
+    const days = [...document.querySelectorAll('.weekdays input:checked')].map(x => Number(x.value));
+    if (!title) return toast('Введите название задачи');
+    if (unit==='week' && !days.length) return toast('Выберите дни недели');
+    const due = $('task-due').value || isoDate(today());
+    const b = { title, assigned_to_telegram_id: a ? Number(a) : null, due_date: due, recurrence_unit: unit, recurrence_interval: interval, weekdays: unit==='week' ? days : [], auto_rotate: $('task-auto-rotate').checked };
+    try {
+        await api('POST',`/tasks/group/${groupId}`, b);
+        $('new-task-title').value = ''; $('task-assignee').value = ''; $('task-auto-rotate').checked = false;
+        await refresh(false);
+        toast('Задача добавлена');
+    } catch(x) { toast(x.message); }
+}
+
+async function taskAction(act, id) {
+    try {
+        if (act === 'complete') {
+            const t = tasks.find(x => x.id === Number(id));
+            if (isDone(t)) return toast('Задача уже выполнена');
+            await api('PUT',`/tasks/${id}`,{completed_at:new Date().toISOString()});
+            toast('Выполнено! Срок перенесен');
+        } else if (act === 'skip') {
+            await api('PUT',`/tasks/${id}/skip`);
+            toast('Исполнитель сброшен');
+        } else {
+            if (!confirm('Удалить задачу?')) return;
+            await api('DELETE',`/tasks/${id}`);
+            toast('Задача удалена');
+        }
+        await refresh(false);
+    } catch(e) { toast(e.message); }
+}
+
+async function rotate() {
+    if (!groupId) return;
+    if (members.length < 1) return toast('Сначала добавьте участников');
+    if (!confirm('Случайно распределить задачи?')) return;
+    try {
+        const d = await api('POST',`/tasks/group/${groupId}/rotate`);
+        await refresh(false);
+        toast(d.message || 'Распределено');
+    } catch(e) { toast(e.message); }
+}
+
+$('login-button').addEventListener('click', login);
+$('create-group-form').addEventListener('submit', createGroup);
+$('delete-group-button').addEventListener('click', deleteGroup);
+$('group-selector').addEventListener('change', e => selectGroup(e.target.value).catch(x => toast(x.message)));
+$('add-member-form').addEventListener('submit', addMember);
+$('create-task-form').addEventListener('submit', createTask);
+$('refresh-button').addEventListener('click', () => refresh(true));
+$('rotate-button').addEventListener('click', rotate);
+$('tasks-list').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if(b) taskAction(b.dataset.act, b.dataset.id); });
+$('members-list').addEventListener('click', e => { const b = e.target.closest('[data-remove]'); if(b) removeMember(b.dataset.remove); });
+$('calendar').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if(b) { selectedDay = Number(b.dataset.day); renderCalendar(); } });
+$('task-unit').addEventListener('change', e => $('weekday-wrap').classList.toggle('hidden', e.target.value !== 'week'));
+$('task-due').value = isoDate(today());
+if (tg) { tg.ready(); tg.expand?.(); tg.setHeaderColor?.('#f7f6f0'); tg.setBackgroundColor?.('#f7f6f0'); }
+})();
+</script>
 </body>
 </html>
